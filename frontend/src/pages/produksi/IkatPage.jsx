@@ -34,6 +34,7 @@ export default function IkatPage() {
     operator_nama: 'Endang Sujana',
     isi_per_ikat: 25,
     jumlah_ikat: 120,
+    sisa_pcs: 0,
     total_barang_jadi: 3000,
   });
   const [formLoading, setFormLoading] = useState(false);
@@ -80,13 +81,15 @@ export default function IkatPage() {
     const spk = spkList.length ? spkList[0] : null;
     const target = spk ? spk.qty_target : 3000;
     const isi = 25;
-    const jmlIkat = Math.round(target / isi);
+    const jmlIkat = Math.floor(target / isi);
+    const sisa = target % isi;
     setFormData({
       spk_id: spk ? spk.id : '',
       tanggal_proses: new Date().toISOString().split('T')[0],
       operator_nama: 'Endang Sujana',
       isi_per_ikat: isi,
       jumlah_ikat: jmlIkat,
+      sisa_pcs: sisa,
       total_barang_jadi: target,
     });
     setIsModalOpen(true);
@@ -95,13 +98,18 @@ export default function IkatPage() {
   const handleOpenEdit = (i) => {
     setIsEditing(true);
     setEditingId(i.id);
+    const isi = Number(i.isi_per_ikat || 25);
+    const jml = Number(i.jumlah_ikat || i.total_ikat || 0);
+    const total = Number(i.total_barang_jadi || i.total_pcs || 0);
+    const sisa = Math.max(0, total - isi * jml);
     setFormData({
       spk_id: i.spk_id || '',
       tanggal_proses: i.tanggal_proses ? i.tanggal_proses.split('T')[0] : new Date().toISOString().split('T')[0],
       operator_nama: i.operator_nama || '',
-      isi_per_ikat: Number(i.isi_per_ikat || 25),
-      jumlah_ikat: Number(i.jumlah_ikat || i.total_ikat || 0),
-      total_barang_jadi: Number(i.total_barang_jadi || i.total_pcs || 0),
+      isi_per_ikat: isi,
+      jumlah_ikat: jml,
+      sisa_pcs: sisa,
+      total_barang_jadi: total,
     });
     setIsModalOpen(true);
   };
@@ -310,15 +318,16 @@ export default function IkatPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Isi per Ikat (Pcs)</label>
               <input
                 type="number"
+                min="1"
                 value={formData.isi_per_ikat}
                 onChange={(e) => {
-                  const isi = Number(e.target.value);
-                  const total = isi * formData.jumlah_ikat;
+                  const isi = Number(e.target.value) || 0;
+                  const total = isi * (Number(formData.jumlah_ikat) || 0) + (Number(formData.sisa_pcs) || 0);
                   setFormData({ ...formData, isi_per_ikat: isi, total_barang_jadi: total });
                 }}
                 className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
@@ -328,21 +337,38 @@ export default function IkatPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Jumlah Ikat</label>
               <input
                 type="number"
+                min="0"
                 value={formData.jumlah_ikat}
                 onChange={(e) => {
-                  const jml = Number(e.target.value);
-                  const total = jml * formData.isi_per_ikat;
+                  const jml = Number(e.target.value) || 0;
+                  const total = jml * (Number(formData.isi_per_ikat) || 0) + (Number(formData.sisa_pcs) || 0);
                   setFormData({ ...formData, jumlah_ikat: jml, total_barang_jadi: total });
                 }}
                 className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-bold"
               />
             </div>
             <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Sisa / Eceran (Pcs)</label>
+              <input
+                type="number"
+                min="0"
+                value={formData.sisa_pcs}
+                onChange={(e) => {
+                  const sisa = Number(e.target.value) || 0;
+                  const total = (Number(formData.isi_per_ikat) || 0) * (Number(formData.jumlah_ikat) || 0) + sisa;
+                  setFormData({ ...formData, sisa_pcs: sisa, total_barang_jadi: total });
+                }}
+                className="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg font-bold text-amber-800"
+                placeholder="0"
+              />
+            </div>
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Total Unit Jadi (Pcs)</label>
               <input
                 type="number"
+                min="0"
                 value={formData.total_barang_jadi}
-                onChange={(e) => setFormData({ ...formData, total_barang_jadi: Number(e.target.value) })}
+                onChange={(e) => setFormData({ ...formData, total_barang_jadi: Number(e.target.value) || 0 })}
                 className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-black text-emerald-700"
               />
             </div>
