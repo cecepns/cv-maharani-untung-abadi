@@ -739,10 +739,11 @@ export default function BahanSheetPage() {
                       <div className="flex items-center gap-1">
                         <input
                           type="number"
+                          step="any"
                           value={slotPosisiPersen}
-                          onChange={(e) => setSlotPosisiPersen(Number(e.target.value) || 0)}
+                          onChange={(e) => setSlotPosisiPersen(e.target.value)}
                           className="w-full px-2.5 py-1.5 text-xs bg-white border border-emerald-300 rounded-xl font-bold text-amber-800"
-                          placeholder="15"
+                          placeholder="Contoh: 7.5 atau 15"
                         />
                         <span className="text-xs font-bold text-emerald-900">%</span>
                       </div>
@@ -759,9 +760,11 @@ export default function BahanSheetPage() {
                       <div className="flex items-center gap-1.5">
                         <input
                           type="number"
+                          step="any"
                           value={slotPosisiPersen}
-                          onChange={(e) => setSlotPosisiPersen(Number(e.target.value) || 0)}
+                          onChange={(e) => setSlotPosisiPersen(e.target.value)}
                           className="w-24 px-2.5 py-1.5 text-xs bg-white border border-emerald-300 rounded-xl font-bold text-amber-800"
+                          placeholder="7.5"
                         />
                         <span className="text-xs font-bold text-emerald-900">%</span>
                       </div>
@@ -899,12 +902,19 @@ export default function BahanSheetPage() {
                           )}
                         </div>
                         <div className="text-[11px] text-slate-600">
-                          Harga Dasar: <span className="font-semibold">Rp {basePrice.toLocaleString('id-ID')}</span>
+                          Harga Dasar: <span className="font-bold text-slate-800">Rp {basePrice.toLocaleString('id-ID')}</span>
                           {posPct !== 0 && (
                             <span className="ml-2 text-amber-700 font-semibold">
                               ({posPct > 0 ? `+${posPct}%` : `${posPct}%`}: {posSelisih >= 0 ? '+' : ''}Rp {posSelisih.toLocaleString('id-ID')})
                             </span>
                           )}
+                        </div>
+                        <div className="text-[10px] font-mono text-slate-500 bg-slate-50 px-2 py-1 rounded border border-slate-200/80">
+                          Rumus: {slotUseRollWidth && roll_m > 0
+                            ? `((${roll_m.toFixed(2)}m × ${p_m.toFixed(3)}m)${outs > 1 ? ` ÷ ${outs}` : ''})`
+                            : `(${l_m.toFixed(3)}m × ${p_m.toFixed(3)}m)`}
+                          {slotMetode === 'kg' ? ` × (${slotGsm}gr ÷ 1000)` : ''} × Rp {valIndex.toLocaleString('id-ID')}
+                          {posPct !== 0 ? ` ${posPct > 0 ? '+' : ''}${posPct}%` : ''} = Rp {calculatedPrice.toLocaleString('id-ID')}
                         </div>
                         <div className="text-emerald-950 font-bold">
                           Harga Beli Supplier: <span className="text-sm text-emerald-700">Rp {calculatedPrice.toLocaleString('id-ID')}</span> / lembar
@@ -940,9 +950,9 @@ export default function BahanSheetPage() {
                 type="number"
                 value={formData.harga_per_lembar}
                 onChange={(e) => setFormData({ ...formData, harga_per_lembar: e.target.value })}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl font-bold text-slate-900"
               />
-              <span className="text-[10px] text-slate-400 italic">Isi 0 jika sisa offcut</span>
+              <span className="text-[10px] text-slate-400 italic">Bisa diketik manual jika harga nego / 0 jika offcut</span>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Stok Lembar</label>
@@ -952,6 +962,7 @@ export default function BahanSheetPage() {
                 onChange={(e) => setFormData({ ...formData, stok_lembar: e.target.value })}
                 className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
               />
+              <span className="text-[10px] text-slate-400 italic">Stok fisik di gudang (isi 0 jika baru mau PO)</span>
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Batas Min Stok</label>
