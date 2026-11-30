@@ -214,11 +214,21 @@ export default function PenerimaanPage() {
                       {l.no_sj_supplier}
                     </td>
                     <td className="px-6 py-4">
-                      {(l.items || []).map((it, idx) => (
-                        <div key={idx} className="text-xs text-slate-700">
-                          <span className="font-bold">{Number(it.qty_terima).toLocaleString('id-ID')}</span> • {it.item_name}
-                        </div>
-                      ))}
+                      {(() => {
+                        const po = orders.find((o) => String(o.id) === String(l.po_id));
+                        const items = l.items && l.items.length > 0 ? l.items : (po?.items || []);
+                        if (items.length === 0) {
+                          return <span className="text-xs text-slate-400 italic">-</span>;
+                        }
+                        return items.map((it, idx) => (
+                          <div key={idx} className="text-xs text-slate-700">
+                            <span className="font-bold text-slate-900">
+                              {Number(it.qty_terima ?? it.qty ?? 0).toLocaleString('id-ID')}
+                            </span>{' '}
+                            {it.satuan || 'lbr'} • {it.item_name || it.nama_barang || '-'}
+                          </div>
+                        ));
+                      })()}
                     </td>
                     <td className="px-6 py-4 text-xs font-medium text-slate-800">
                       {l.nama_penerima}
