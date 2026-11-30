@@ -35,7 +35,27 @@ export default function PenerimaanPage() {
     nama_penerima: 'Maman Suratman (Gudang)',
     catatan: 'Sheet tiba dalam kondisi kering & rapih',
   });
+  const [receivedItems, setReceivedItems] = useState([]);
   const [formLoading, setFormLoading] = useState(false);
+
+  const getSavedLpbItems = (lpbId) => {
+    try {
+      const raw = localStorage.getItem(`lpb_items_${lpbId}`);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const buildItemsFromPo = (poId) => {
+    const po = orders.find((o) => String(o.id) === String(poId));
+    return (po?.items || []).map((it) => ({
+      item_name: it.item_name || it.nama_barang || '-',
+      qty_po: Number(it.qty ?? 0),
+      qty_terima: Number(it.qty_terima ?? it.qty ?? 0),
+      satuan: it.satuan || 'lbr',
+    }));
+  };
 
   const fetchOrders = async () => {
     try {
@@ -76,13 +96,15 @@ export default function PenerimaanPage() {
   const handleOpenCreate = () => {
     setIsEditing(false);
     setEditingId(null);
+    const defaultPoId = orders.length ? orders[0].id : '';
     setFormData({
-      po_id: orders.length ? orders[0].id : '',
+      po_id: defaultPoId,
       tanggal_terima: new Date().toISOString().split('T')[0],
       no_sj_supplier: 'SJ-SUPP-991',
       nama_penerima: 'Maman Suratman (Gudang)',
       catatan: 'Sheet lembaran diterima utuh dan dihitung bersama supir',
     });
+    setReceivedItems(buildItemsFromPo(defaultPoId));
     setIsModalOpen(true);
   };
 
@@ -96,6 +118,8 @@ export default function PenerimaanPage() {
       nama_penerima: l.nama_penerima || l.penerima_nama || '',
       catatan: l.catatan || '',
     });
+    const saved = getSavedLpbItems(l.id);
+    setReceivedItems(saved && saved.length > 0 ? saved : buildItemsFromPo(l.po_id));
     setIsModalOpen(true);
   };
 
@@ -119,9 +143,15 @@ export default function PenerimaanPage() {
       setFormLoading(true);
       if (isEditing) {
         await request.put(API_ENDPOINTS.PURCHASING.PENERIMAAN_DETAIL(editingId), formData);
+        if (receivedItems.length > 0) {
+          localStorage.setItem(`lpb_items_${editingId}`, JSON.stringify(receivedItems));
+        }
         toast.success('Laporan penerimaan barang berhasil diperbarui');
       } else {
-        await request.post(API_ENDPOINTS.PURCHASING.PENERIMAAN, formData);
+        const res = await request.post(API_ENDPOINTS.PURCHASING.PENERIMAAN, formData);
+        if (res?.data?.id && receivedItems.length > 0) {
+          localStorage.setItem(`lpb_items_${res.data.id}`, JSON.stringify(receivedItems));
+        }
         toast.success('Penerimaan barang berhasil dicatat! Stok gudang telah bertambah');
       }
       setIsModalOpen(false);
@@ -216,7 +246,10 @@ export default function PenerimaanPage() {
                     <td className="px-6 py-4">
                       {(() => {
                         const po = orders.find((o) => String(o.id) === String(l.po_id));
-                        const items = l.items && l.items.length > 0 ? l.items : (po?.items || []);
+                        const saved = getSavedLpbItems(l.id);
+                        const items = saved && saved.length > 0
+                          ? saved
+                          : (l.items && l.items.length > 0 ? l.items : (po?.items || []));
                         if (items.length === 0) {
                           return <span className="text-xs text-slate-400 italic">-</span>;
                         }
@@ -291,7 +324,10 @@ export default function PenerimaanPage() {
             </label>
             <SearchableSelect
               value={formData.po_id}
-              onChange={(val) => setFormData({ ...formData, po_id: val })}
+              onChange={(val) => {
+                setFormData({ ...formData, po_id: val });
+                setReceivedItems(buildItemsFromPo(val));
+              }}
               options={orders.map((po) => ({
                 value: po.id,
                 label: `${po.nomor_po} - ${po.supplier_nama || po.nama_supplier || 'Supplier'} (Rp ${Number(po.total_nilai).toLocaleString('id-ID')})`,
@@ -299,35 +335,48 @@ export default function PenerimaanPage() {
               placeholder="Cari & pilih nomor PO..."
             />
 
-            {(() => {
-              const selectedPo = orders.find((po) => String(po.id) === String(formData.po_id));
-              const poItems = selectedPo?.items || [];
-              if (!selectedPo) return null;
-              return (
-                <div className="mt-2.5 p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5 text-xs">
-                  <div className="font-bold text-emerald-950">
-                    Barang Diterima (Otomatis dari {selectedPo.nomor_po}):
-                  </div>
-                  {poItems.length > 0 ? (
-                    <div className="space-y-1">
-                      {poItems.map((it, idx) => (
-                        <div key={idx} className="flex items-center justify-between text-slate-700 bg-white/80 px-2.5 py-1.5 rounded-lg border border-emerald-100">
-                          <span className="font-medium">{it.item_name || it.nama_barang || '-'}</span>
-                          <span className="font-bold text-emerald-700">
-                            {Number(it.qty ?? it.qty_terima ?? 0).toLocaleString('id-ID')} {it.satuan || 'lbr'}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-slate-500 italic">Tidak ada rincian item pada PO ini.</div>
-                  )}
-                  <p className="text-[11px] text-emerald-700">
-                    Item & jumlah otomatis mengikuti PO yang dipilih dan langsung menambah stok gudang saat disimpan.
-                  </p>
+            {formData.po_id && (
+              <div className="mt-2.5 p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2 text-xs">
+                <div className="font-bold text-emerald-950">
+                  Jumlah Barang Diterima (Sesuai Surat Jalan Supplier):
                 </div>
-              );
-            })()}
+                {receivedItems.length > 0 ? (
+                  <div className="space-y-1.5">
+                    {receivedItems.map((it, idx) => (
+                      <div key={idx} className="flex items-center justify-between gap-3 text-slate-700 bg-white/90 px-2.5 py-2 rounded-lg border border-emerald-100">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-800 truncate">{it.item_name}</div>
+                          <div className="text-[10px] text-slate-500">
+                            Qty PO: {Number(it.qty_po || 0).toLocaleString('id-ID')} {it.satuan}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[11px] text-slate-500">Diterima:</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={it.qty_terima}
+                            onChange={(e) => {
+                              const val = Number(e.target.value) || 0;
+                              setReceivedItems((prev) =>
+                                prev.map((row, i) => (i === idx ? { ...row, qty_terima: val } : row))
+                              );
+                            }}
+                            className="w-24 px-2 py-1 text-xs font-bold text-emerald-800 bg-white border border-emerald-300 rounded-lg text-right"
+                          />
+                          <span className="text-[11px] font-semibold text-slate-600">{it.satuan}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-slate-500 italic">Tidak ada rincian item pada PO ini.</div>
+                )}
+                <p className="text-[11px] text-emerald-700">
+                  Ubah angka <strong>Diterima</strong> jika jumlah fisik dari SJ supplier berbeda dengan PO (misal PO 2.000, datang 2.100).
+                </p>
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
