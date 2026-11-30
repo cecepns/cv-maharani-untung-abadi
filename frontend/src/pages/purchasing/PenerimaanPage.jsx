@@ -298,6 +298,36 @@ export default function PenerimaanPage() {
               }))}
               placeholder="Cari & pilih nomor PO..."
             />
+
+            {(() => {
+              const selectedPo = orders.find((po) => String(po.id) === String(formData.po_id));
+              const poItems = selectedPo?.items || [];
+              if (!selectedPo) return null;
+              return (
+                <div className="mt-2.5 p-3 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1.5 text-xs">
+                  <div className="font-bold text-emerald-950">
+                    Barang Diterima (Otomatis dari {selectedPo.nomor_po}):
+                  </div>
+                  {poItems.length > 0 ? (
+                    <div className="space-y-1">
+                      {poItems.map((it, idx) => (
+                        <div key={idx} className="flex items-center justify-between text-slate-700 bg-white/80 px-2.5 py-1.5 rounded-lg border border-emerald-100">
+                          <span className="font-medium">{it.item_name || it.nama_barang || '-'}</span>
+                          <span className="font-bold text-emerald-700">
+                            {Number(it.qty ?? it.qty_terima ?? 0).toLocaleString('id-ID')} {it.satuan || 'lbr'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-slate-500 italic">Tidak ada rincian item pada PO ini.</div>
+                  )}
+                  <p className="text-[11px] text-emerald-700">
+                    Item & jumlah otomatis mengikuti PO yang dipilih dan langsung menambah stok gudang saat disimpan.
+                  </p>
+                </div>
+              );
+            })()}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
