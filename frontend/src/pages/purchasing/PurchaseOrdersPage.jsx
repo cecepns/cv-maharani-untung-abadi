@@ -17,6 +17,8 @@ export default function PurchaseOrdersPage() {
   const [orders, setOrders] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [sheets, setSheets] = useState([]);
+  const [salesOrders, setSalesOrders] = useState([]);
+  const [selectedSoId, setSelectedSoId] = useState('');
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -43,12 +45,14 @@ export default function PurchaseOrdersPage() {
 
   const fetchDropdowns = async () => {
     try {
-      const [sRes, shRes] = await Promise.all([
+      const [sRes, shRes, soRes] = await Promise.all([
         request.get(API_ENDPOINTS.PURCHASING.SUPPLIERS, { limit: 100 }),
         request.get(API_ENDPOINTS.PURCHASING.BAHAN_SHEET, { limit: 100 }),
+        request.get(API_ENDPOINTS.MARKETING.SALES_ORDERS, { limit: 50 }).catch(() => ({ success: false })),
       ]);
       if (sRes.success) setSuppliers(sRes.data);
       if (shRes.success) setSheets(shRes.data);
+      if (soRes?.success) setSalesOrders(soRes.data || []);
     } catch (err) {
       console.error(err);
     }
@@ -347,6 +351,46 @@ export default function PurchaseOrdersPage() {
             />
           </div>
 
+          {/* Shortcut Ambil dari Sales Order (SO) */}
+          {salesOrders.length > 0 && (
+            <div className="p-3 bg-brand-50/60 border border-brand-200 rounded-xl space-y-1.5">
+              <label className="block text-xs font-bold text-brand-900">
+                ⚡ Ambil Cepat dari Sales Order (SO) — Opsional
+              </label>
+              <SearchableSelect
+                value={selectedSoId}
+                onChange={(val) => {
+                  setSelectedSoId(val);
+                  const so = salesOrders.find((o) => String(o.id) === String(val));
+                  if (so) {
+                    const qty = Number(so.qty_order || so.qty || 1000);
+                    const matchedSheet = sheets.find(
+                      (sh) =>
+                        (so.sheet_id && String(sh.id) === String(so.sheet_id)) ||
+                        (so.nama_box && sh.nama_sheet?.toLowerCase().includes(so.nama_box.toLowerCase()))
+                    );
+                    const harga = matchedSheet
+                      ? Number(matchedSheet.harga_per_lembar || 0)
+                      : Number(so.hpp_modal_sheet || so.harga_beli_sheet || 0);
+                    const itemName = matchedSheet
+                      ? `${matchedSheet.nama_sheet} (${matchedSheet.panjang_mm}x${matchedSheet.lebar_mm} mm)`
+                      : `Sheet ${so.nama_box || so.nama_barang || ''} (${so.ukuran_sheet || `${so.panjang_sheet || ''}x${so.lebar_sheet || ''}`})`;
+                    setFormData((prev) => ({
+                      ...prev,
+                      items: [{ item_name: itemName.trim(), qty, harga_satuan: harga }],
+                    }));
+                    toast.success(`Data dari ${so.nomor_so} dimuat ke item PO`);
+                  }
+                }}
+                options={salesOrders.map((so) => ({
+                  value: so.id,
+                  label: `${so.nomor_so} - ${so.customer_nama || 'Customer'} (${so.nama_box || so.nama_barang || 'Box'} • ${Number(so.qty_order || so.qty || 0).toLocaleString('id-ID')} pcs)`,
+                }))}
+                placeholder="-- Pilih SO untuk isi otomatis item & qty --"
+              />
+            </div>
+          )}
+
           {/* Dynamic Items */}
           <div>
             <div className="flex justify-between items-center mb-2">
@@ -360,59 +404,81 @@ export default function PurchaseOrdersPage() {
               </button>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {formData.items.map((it, idx) => (
-                <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                  <div className="sm:col-span-6">
-                    <input
-                      type="text"
-                      required
-                      placeholder="Nama Sheet / Tinta / Kawat"
-                      value={it.item_name}
-                      onChange={(e) => {
-                        const newItems = [...formData.items];
-                        newItems[idx].item_name = e.target.value;
-                        setFormData({ ...formData, items: newItems });
+                <div key={idx} className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-2">
+                  {sheets.length > 0 && (
+                    <SearchableSelect
+                      value=""
+                      onChange={(val) => {
+                        const sh = sheets.find((s) => String(s.id) === String(val));
+                        if (sh) {
+                          const newItems = [...formData.items];
+                          newItems[idx].item_name = `${sh.nama_sheet} (${sh.panjang_mm}x${sh.lebar_mm} mm)`;
+                          newItems[idx].harga_satuan = Number(sh.harga_per_lembar || 0);
+                          setFormData({ ...formData, items: newItems });
+                          toast.success(`Harga Rp ${Number(sh.harga_per_lembar || 0).toLocaleString('id-ID')} diambil dari Master Sheet`);
+                        }
                       }}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
+                      options={sheets.map((sh) => ({
+                        value: sh.id,
+                        label: `${sh.kode_sheet || ''} ${sh.nama_sheet} (${sh.panjang_mm}x${sh.lebar_mm}) — Rp ${Number(sh.harga_per_lembar || 0).toLocaleString('id-ID')}/lbr`,
+                      }))}
+                      placeholder="Pilih dari Master Bahan Sheet (otomatis isi nama & harga)..."
                     />
-                  </div>
-                  <div className="sm:col-span-3">
-                    <input
-                      type="number"
-                      required
-                      placeholder="Qty"
-                      value={it.qty}
-                      onChange={(e) => {
-                        const newItems = [...formData.items];
-                        newItems[idx].qty = Number(e.target.value);
-                        setFormData({ ...formData, items: newItems });
-                      }}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                    />
-                  </div>
-                  <div className="sm:col-span-3 flex items-center gap-2">
-                    <input
-                      type="number"
-                      required
-                      placeholder="Harga"
-                      value={it.harga_satuan}
-                      onChange={(e) => {
-                        const newItems = [...formData.items];
-                        newItems[idx].harga_satuan = Number(e.target.value);
-                        setFormData({ ...formData, items: newItems });
-                      }}
-                      className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                    />
-                    {formData.items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItem(idx)}
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <div className="sm:col-span-6">
+                      <input
+                        type="text"
+                        required
+                        placeholder="Nama Sheet / Tinta / Kawat"
+                        value={it.item_name}
+                        onChange={(e) => {
+                          const newItems = [...formData.items];
+                          newItems[idx].item_name = e.target.value;
+                          setFormData({ ...formData, items: newItems });
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
+                      />
+                    </div>
+                    <div className="sm:col-span-3">
+                      <input
+                        type="number"
+                        required
+                        placeholder="Qty"
+                        value={it.qty}
+                        onChange={(e) => {
+                          const newItems = [...formData.items];
+                          newItems[idx].qty = Number(e.target.value);
+                          setFormData({ ...formData, items: newItems });
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
+                      />
+                    </div>
+                    <div className="sm:col-span-3 flex items-center gap-2">
+                      <input
+                        type="number"
+                        required
+                        placeholder="Harga"
+                        value={it.harga_satuan}
+                        onChange={(e) => {
+                          const newItems = [...formData.items];
+                          newItems[idx].harga_satuan = Number(e.target.value);
+                          setFormData({ ...formData, items: newItems });
+                        }}
+                        className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-bold"
+                      />
+                      {formData.items.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(idx)}
                         className="text-xs text-rose-500 hover:text-rose-700"
                       >
                         ✕
                       </button>
                     )}
+                    </div>
                   </div>
                 </div>
               ))}
