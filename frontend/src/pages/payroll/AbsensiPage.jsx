@@ -32,9 +32,9 @@ import EmptyState from '@/components/common/EmptyState';
  * Helper: Hitung Jam Kerja Pokok & Jam Lembur secara adil & akurat
  * 1. Total Jam di Pabrik = Jam Akhir - Jam Masuk
  * 2. Dipotong istirahat 1 jam (jika kerja >= 5 jam)
- * 3. Wajib penuhi 8 jam pokok dulu!
- *    - Jika jam bersih <= 8 jam -> Jam Pokok = jam bersih, Jam Lembur = 0
- *    - Jika jam bersih > 8 jam -> Jam Pokok = 8 jam, Jam Lembur = jam bersih - 8 jam
+ * 3. Wajib penuhi 7 jam pokok dulu!
+ *    - Jika jam bersih <= 7 jam -> Jam Pokok = jam bersih, Jam Lembur = 0
+ *    - Jika jam bersih > 7 jam -> Jam Pokok = 7 jam, Jam Lembur = jam bersih - 7 jam
  * (Mencakup masuk lebih pagi dari shift, maupun lembur pulang malam)
  */
 export const calculateWorkAndOvertime = (jamMasuk, jamPulang, jamIstirahatKeluar, jamIstirahatMasuk, jamLemburSelesai) => {
@@ -68,12 +68,12 @@ export const calculateWorkAndOvertime = (jamMasuk, jamPulang, jamIstirahatKeluar
   let jamPokok = 0;
   let jamLembur = 0;
 
-  if (jamBersih <= 8.0) {
+  if (jamBersih <= 7.0) {
     jamPokok = jamBersih;
     jamLembur = 0;
   } else {
-    jamPokok = 8.0;
-    jamLembur = Math.round((jamBersih - 8.0) * 10) / 10;
+    jamPokok = 7.0;
+    jamLembur = Math.round((jamBersih - 7.0) * 10) / 10;
   }
 
   return {

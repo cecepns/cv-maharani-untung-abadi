@@ -385,7 +385,7 @@ export default function PurchaseOrdersPage() {
                         );
                         const harga = matchedSheet
                           ? Number(matchedSheet.harga_per_lembar || 0)
-                          : Number(so.hpp_modal_sheet || so.harga_beli_sheet || 0);
+                          : Number(so.hpp_modal_sheet || so.harga_beli_sheet || so.harga_satuan || 0);
                         const itemName = matchedSheet
                           ? `${matchedSheet.nama_sheet} (${matchedSheet.panjang_mm}x${matchedSheet.lebar_mm} mm)`
                           : `Sheet ${so.nama_box || so.nama_barang || ''} (${so.ukuran_sheet || `${so.panjang_sheet || ''}x${so.lebar_sheet || ''}`})`;
@@ -417,7 +417,22 @@ export default function PurchaseOrdersPage() {
                       if (prod) {
                         const lSheet = prod.lebar_sheet || prod.panjang_sheet ? `${prod.lebar_sheet || ''}x${prod.panjang_sheet || ''} mm` : '';
                         const itemName = `Karton Sheet ${prod.nama_barang || prod.nama_box || ''} ${lSheet}`.trim();
-                        const harga = Number(prod.harga_beli_sheet || prod.hpp_dasar || prod.harga_modal || 0);
+                        const matchedSheet = sheets.find(
+                          (sh) =>
+                            (prod.nama_barang && sh.nama_sheet?.toLowerCase().includes(prod.nama_barang.toLowerCase())) ||
+                            (prod.lebar_sheet && prod.panjang_sheet &&
+                              Number(sh.lebar_mm) === Number(prod.lebar_sheet) &&
+                              Number(sh.panjang_mm) === Number(prod.panjang_sheet))
+                        );
+                        const harga = Number(
+                          matchedSheet?.harga_per_lembar ||
+                            prod.harga_beli_sheet ||
+                            prod.hpp_sheet ||
+                            prod.hpp_dasar ||
+                            prod.harga_modal ||
+                            prod.harga_jual ||
+                            0
+                        );
                         setFormData((prev) => ({
                           ...prev,
                           items: [{ item_name: itemName, qty: prev.items[0]?.qty || 1000, harga_satuan: harga }],

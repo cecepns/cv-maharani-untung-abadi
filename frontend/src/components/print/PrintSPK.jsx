@@ -368,11 +368,11 @@ export default function PrintSPK({ data, onClose }) {
                   <rect x="265" y="120" width="110" height="35" strokeWidth="1.5" strokeDasharray="4 2" fill="#f8fafc" />
                   <rect x="375" y="120" width="130" height="35" strokeWidth="1.5" strokeDasharray="4 2" fill="#f8fafc" />
 
-                  {/* Labels Dimensi */}
-                  <text x="80" y="88" textAnchor="middle" className="text-[11px] font-bold fill-slate-800">L: {lBox} mm</text>
-                  <text x="200" y="88" textAnchor="middle" className="text-[11px] font-bold fill-slate-800">P: {pBox} mm</text>
-                  <text x="320" y="88" textAnchor="middle" className="text-[11px] font-bold fill-slate-800">L: {lBox} mm</text>
-                  <text x="440" y="88" textAnchor="middle" className="text-[11px] font-bold fill-slate-800">P: {pBox} mm</text>
+                  {/* Labels Dimensi (Size Luar) */}
+                  <text x="80" y="88" textAnchor="middle" className="text-[11px] font-bold fill-slate-800">L: {lLuar} mm</text>
+                  <text x="200" y="88" textAnchor="middle" className="text-[11px] font-bold fill-slate-800">P: {pLuar} mm</text>
+                  <text x="320" y="88" textAnchor="middle" className="text-[11px] font-bold fill-slate-800">L: {lLuar} mm</text>
+                  <text x="440" y="88" textAnchor="middle" className="text-[11px] font-bold fill-slate-800">P: {pLuar} mm</text>
                   <text x="520" y="88" textAnchor="middle" className="text-[8.5px] font-black fill-amber-800">Tab {tabMm}mm</text>
                   <text x="270" y="32" textAnchor="middle" className="text-[9.5px] font-semibold fill-slate-600">
                     Tutup Flap Atas: (L/2 + {isDoubleWall ? '6' : '3'}) = {tutupFlap} mm
