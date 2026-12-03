@@ -2555,10 +2555,9 @@ app.put('/api/produksi/spk/:id', async (req, res) => {
         desain_cetak = COALESCE(?, desain_cetak),
         pisau_pond = COALESCE(?, pisau_pond),
         tahapan_sekarang = COALESCE(?, tahapan_sekarang),
-        status = COALESCE(?, status),
-        catatan = COALESCE(?, catatan)
+        status = COALESCE(?, status)
       WHERE id = ?`,
-      [customer_nama, nama_box, ukuran_box, sheet_id, qty_target, tanggal_mulai, target_selesai, desain_cetak, pisau_pond, tahapan_sekarang, status, catatan, req.params.id]
+      [customer_nama, nama_box, ukuran_box, sheet_id, qty_target, tanggal_mulai, target_selesai, desain_cetak, pisau_pond, tahapan_sekarang, status, req.params.id]
     );
     if (result.affectedRows === 0) return res.status(404).json({ success: false, message: 'SPK tidak ditemukan' });
     res.json({ success: true, message: 'SPK berhasil diperbarui' });

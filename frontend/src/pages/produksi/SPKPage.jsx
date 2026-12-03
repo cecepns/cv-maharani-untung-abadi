@@ -17,6 +17,7 @@ import DatePickerInput from '../../components/common/DatePickerInput';
 export default function SPKPage() {
   const [spkList, setSpkList] = useState([]);
   const [sheets, setSheets] = useState([]);
+  const [salesOrders, setSalesOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [tahapanFilter, setTahapanFilter] = useState('');
@@ -83,6 +84,12 @@ export default function SPKPage() {
 
   useEffect(() => {
     fetchSheets();
+    request
+      .get(API_ENDPOINTS.MARKETING.SALES_ORDERS, { limit: 100 })
+      .then((res) => {
+        if (res?.success) setSalesOrders(res.data || []);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -355,6 +362,48 @@ export default function SPKPage() {
         size="lg"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {salesOrders.length > 0 && (
+            <div className="p-3 bg-brand-50/70 border border-brand-200 rounded-xl space-y-1.5">
+              <label className="block text-xs font-bold text-brand-900">
+                ⚡ Ambil Otomatis dari Sales Order (SO)
+              </label>
+              <SearchableSelect
+                value={formData.so_id || ''}
+                onChange={(val) => {
+                  const so = salesOrders.find((o) => String(o.id) === String(val));
+                  if (so) {
+                    const ukuran =
+                      so.ukuran_box && !String(so.ukuran_box).includes('undefined')
+                        ? so.ukuran_box
+                        : so.panjang || so.lebar || so.tinggi
+                        ? `${so.panjang || 0} x ${so.lebar || 0} x ${so.tinggi || 0} mm`
+                        : formData.ukuran_box;
+                    const matchedSheet = sheets.find(
+                      (sh) =>
+                        (so.sheet_id && String(sh.id) === String(so.sheet_id)) ||
+                        (so.nama_box && sh.nama_sheet?.toLowerCase().includes(so.nama_box.toLowerCase()))
+                    );
+                    setFormData((prev) => ({
+                      ...prev,
+                      so_id: so.id,
+                      customer_nama: so.customer_nama || prev.customer_nama,
+                      nama_box: so.nama_box || so.nama_barang || prev.nama_box,
+                      ukuran_box: ukuran,
+                      qty_target: Number(so.qty_order || so.qty || prev.qty_target),
+                      sheet_id: matchedSheet ? matchedSheet.id : prev.sheet_id,
+                    }));
+                    toast.success(`Data dari ${so.nomor_so} (${so.customer_nama}) otomatis terisi!`);
+                  }
+                }}
+                options={salesOrders.map((so) => ({
+                  value: so.id,
+                  label: `${so.nomor_so} - ${so.customer_nama || 'Customer'} (${so.nama_box || so.nama_barang || 'Box'} • ${Number(so.qty_order || so.qty || 0).toLocaleString('id-ID')} pcs)`,
+                }))}
+                placeholder="-- Pilih SO untuk isi otomatis Customer, Box, Ukuran & Qty --"
+              />
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
