@@ -320,21 +320,49 @@ export default function IkatPage() {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Total Unit Jadi (Pcs)</label>
+              <input
+                type="number"
+                min="0"
+                value={formData.total_barang_jadi}
+                onChange={(e) => {
+                  const total = Number(e.target.value) || 0;
+                  const isi = Math.max(1, Number(formData.isi_per_ikat) || 1);
+                  const jml = Math.floor(total / isi);
+                  const sisa = total % isi;
+                  setFormData({
+                    ...formData,
+                    total_barang_jadi: total,
+                    jumlah_ikat: jml,
+                    sisa_pcs: sisa,
+                  });
+                }}
+                className="w-full px-2.5 py-1.5 text-xs bg-white border border-emerald-300 rounded-lg font-black text-emerald-700"
+              />
+            </div>
+            <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Isi per Ikat (Pcs)</label>
               <input
                 type="number"
                 min="1"
                 value={formData.isi_per_ikat}
                 onChange={(e) => {
-                  const isi = Number(e.target.value) || 0;
-                  const total = isi * (Number(formData.jumlah_ikat) || 0) + (Number(formData.sisa_pcs) || 0);
-                  setFormData({ ...formData, isi_per_ikat: isi, total_barang_jadi: total });
+                  const isi = Math.max(1, Number(e.target.value) || 1);
+                  const total = Number(formData.total_barang_jadi) || 0;
+                  const jml = Math.floor(total / isi);
+                  const sisa = total % isi;
+                  setFormData({
+                    ...formData,
+                    isi_per_ikat: isi,
+                    jumlah_ikat: jml,
+                    sisa_pcs: sisa,
+                  });
                 }}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
+                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-bold"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Jumlah Ikat</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Jumlah Ikat (Genap)</label>
               <input
                 type="number"
                 min="0"
@@ -344,7 +372,7 @@ export default function IkatPage() {
                   const total = jml * (Number(formData.isi_per_ikat) || 0) + (Number(formData.sisa_pcs) || 0);
                   setFormData({ ...formData, jumlah_ikat: jml, total_barang_jadi: total });
                 }}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-bold"
+                className="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg font-bold text-slate-800"
               />
             </div>
             <div>
@@ -358,18 +386,8 @@ export default function IkatPage() {
                   const total = (Number(formData.isi_per_ikat) || 0) * (Number(formData.jumlah_ikat) || 0) + sisa;
                   setFormData({ ...formData, sisa_pcs: sisa, total_barang_jadi: total });
                 }}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-lg font-bold text-amber-800"
+                className="w-full px-2.5 py-1.5 text-xs bg-amber-50 border border-amber-300 rounded-lg font-bold text-amber-800"
                 placeholder="0"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Total Unit Jadi (Pcs)</label>
-              <input
-                type="number"
-                min="0"
-                value={formData.total_barang_jadi}
-                onChange={(e) => setFormData({ ...formData, total_barang_jadi: Number(e.target.value) || 0 })}
-                className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg font-black text-emerald-700"
               />
             </div>
           </div>
