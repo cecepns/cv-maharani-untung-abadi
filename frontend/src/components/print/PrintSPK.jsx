@@ -32,9 +32,10 @@ export default function PrintSPK({ data, onClose }) {
   const customerAddress = data.alamat_customer || data.customer_alamat || 'Jl. Klampis Anom 33 Surabaya';
   const boxName = data.nama_box || data.nama_barang || data.nama_produk || 'Karton Box Packaging Corrugated';
 
-  const pBox = Number(data.panjang_mm || data.panjang || 390);
-  const lBox = Number(data.lebar_mm || data.lebar || 290);
-  const tBox = Number(data.tinggi_mm || data.tinggi || 270);
+  const parsedDims = (data.ukuran_box || '').match(/(\d+)\s*[x×]\s*(\d+)\s*[x×]\s*(\d+)/i);
+  const pBox = Number(data.panjang_mm || data.panjang || (parsedDims ? parsedDims[1] : 390));
+  const lBox = Number(data.lebar_mm || data.lebar || (parsedDims ? parsedDims[2] : 290));
+  const tBox = Number(data.tinggi_mm || data.tinggi || (parsedDims ? parsedDims[3] : 270));
   const ukuranBox = data.ukuran_box && !data.ukuran_box.includes('undefined')
     ? data.ukuran_box
     : `${pBox} x ${lBox} x ${tBox} mm`;
@@ -185,7 +186,7 @@ export default function PrintSPK({ data, onClose }) {
         <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div>
             <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Model Dus Bentangan (Revisi 5):
+              Model Dus Bentangan:
             </label>
             <select
               value={boxModel}
@@ -199,7 +200,7 @@ export default function PrintSPK({ data, onClose }) {
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Waktu Pengiriman (Revisi 10):
+              Waktu Pengiriman:
             </label>
             <input
               type="text"
@@ -211,7 +212,7 @@ export default function PrintSPK({ data, onClose }) {
           </div>
           <div>
             <label className="block text-[11px] font-bold text-slate-700 mb-1">
-              Penandatangan Pabrik (Revisi 9):
+              Penandatangan Pabrik:
             </label>
             <input
               type="text"

@@ -142,13 +142,13 @@ export default function PenerimaanPage() {
     try {
       setFormLoading(true);
       if (isEditing) {
-        await request.put(API_ENDPOINTS.PURCHASING.PENERIMAAN_DETAIL(editingId), formData);
+        await request.put(API_ENDPOINTS.PURCHASING.PENERIMAAN_DETAIL(editingId), { ...formData, items: receivedItems });
         if (receivedItems.length > 0) {
           localStorage.setItem(`lpb_items_${editingId}`, JSON.stringify(receivedItems));
         }
         toast.success('Laporan penerimaan barang berhasil diperbarui');
       } else {
-        const res = await request.post(API_ENDPOINTS.PURCHASING.PENERIMAAN, formData);
+        const res = await request.post(API_ENDPOINTS.PURCHASING.PENERIMAAN, { ...formData, items: receivedItems });
         if (res?.data?.id && receivedItems.length > 0) {
           localStorage.setItem(`lpb_items_${res.data.id}`, JSON.stringify(receivedItems));
         }

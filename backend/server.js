@@ -2018,7 +2018,7 @@ app.get('/api/purchasing/penerimaan', async (req, res) => {
 
 app.post('/api/purchasing/penerimaan', async (req, res) => {
   try {
-    let { po_id, supplier_id, tanggal_terima, nomor_sj_supplier, no_sj_supplier, penerima_nama, nama_penerima, catatan } = req.body;
+    let { po_id, supplier_id, tanggal_terima, nomor_sj_supplier, no_sj_supplier, penerima_nama, nama_penerima, catatan, items } = req.body;
     const nomor_lpb = `LPB-${Date.now().toString().slice(-6)}`;
     const noSj = no_sj_supplier || nomor_sj_supplier || 'SJ-SUP-01';
     const namaPenerima = nama_penerima || penerima_nama || 'Maman Suratman';
@@ -2040,7 +2040,40 @@ app.post('/api/purchasing/penerimaan', async (req, res) => {
       [nomor_lpb, po_id || null, supplier_id, tanggal_terima || new Date().toISOString().split('T')[0], noSj, namaPenerima, catatan || '']
     );
 
-    res.json({ success: true, message: `LPB ${nomor_lpb} berhasil dicatat di database`, data: { id: result.insertId, nomor_lpb } });
+    // Tambah stok gudang otomatis dari item yang diterima (atau dari PO terkait)
+    let itemsToProcess = Array.isArray(items) && items.length > 0 ? items : [];
+    if (itemsToProcess.length === 0 && po_id) {
+      const [poItems] = await db.query('SELECT item_name, qty FROM purchase_order_items WHERE po_id = ?', [po_id]);
+      itemsToProcess = poItems;
+    }
+
+    for (const it of itemsToProcess) {
+      const qtyAdd = Number(it.qty_terima ?? it.qty ?? 0);
+      const itemName = (it.item_name || it.nama_barang || '').trim();
+      if (!qtyAdd || !itemName) continue;
+
+      const [sheetRows] = await db.query(
+        'SELECT id FROM bahan_sheet WHERE LOWER(nama_sheet) = LOWER(?) OR ? LIKE CONCAT("%", nama_sheet, "%") OR nama_sheet LIKE CONCAT("%", ?, "%") LIMIT 1',
+        [itemName, itemName, itemName]
+      );
+      if (sheetRows.length > 0) {
+        await db.query('UPDATE bahan_sheet SET stok_lembar = stok_lembar + ? WHERE id = ?', [qtyAdd, sheetRows[0].id]);
+      } else {
+        const [pembantuRows] = await db.query(
+          'SELECT id FROM bahan_pembantu WHERE LOWER(nama_bahan) = LOWER(?) OR ? LIKE CONCAT("%", nama_bahan, "%") OR nama_bahan LIKE CONCAT("%", ?, "%") LIMIT 1',
+          [itemName, itemName, itemName]
+        );
+        if (pembantuRows.length > 0) {
+          await db.query('UPDATE bahan_pembantu SET stok = stok + ? WHERE id = ?', [qtyAdd, pembantuRows[0].id]);
+        }
+      }
+    }
+
+    if (po_id) {
+      await db.query("UPDATE purchase_orders SET status = 'Selesai' WHERE id = ?", [po_id]);
+    }
+
+    res.json({ success: true, message: `LPB ${nomor_lpb} berhasil dicatat & stok gudang bertambah`, data: { id: result.insertId, nomor_lpb } });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Database error: ' + err.message, error: err.code });
   }
