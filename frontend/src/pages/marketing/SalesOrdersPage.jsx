@@ -12,6 +12,7 @@ import Badge from '../../components/common/Badge';
 import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import PrintSPK from '../../components/print/PrintSPK';
+import PrintSO from '../../components/print/PrintSO';
 import SearchableSelect from '../../components/common/SearchableSelect';
 import DatePickerInput from '../../components/common/DatePickerInput';
 
@@ -20,6 +21,7 @@ export default function SalesOrdersPage() {
   const [customers, setCustomers] = useState([]);
   const [products, setProducts] = useState([]);
   const [salesPersons, setSalesPersons] = useState([]);
+  const [printSoData, setPrintSoData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -411,6 +413,13 @@ export default function SalesOrdersPage() {
                           </button>
                         )}
                         <button
+                          onClick={() => setPrintSoData(so)}
+                          className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                          title="Cetak / Simpan PDF Kontrak SO Customer"
+                        >
+                          <Printer className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => handleOpenEdit(so)}
                           className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors cursor-pointer"
                           title="Ubah Sales Order & Sales Person"
@@ -761,6 +770,11 @@ export default function SalesOrdersPage() {
         isLoading={deleteLoading}
         title="Hapus Sales Order"
         message={`Apakah Anda yakin ingin menghapus Sales Order "${deleteDialog.name}"?`}
+      />
+      {/* Print Kontrak / Konfirmasi Sales Order Customer */}
+      <PrintSO
+        data={printSoData}
+        onClose={() => setPrintSoData(null)}
       />
     </div>
   );
