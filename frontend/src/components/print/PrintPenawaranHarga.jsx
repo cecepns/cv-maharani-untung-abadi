@@ -10,6 +10,9 @@ export default function PrintPenawaranHarga({ data, onClose, customers = [] }) {
   const [customerAddress, setCustomerAddress] = useState(data.customer_alamat || 'Di Tempat');
   const [salesName, setSalesName] = useState(data.nama_sales || 'SUBAGIO');
   const [waktuPengerjaan, setWaktuPengerjaan] = useState('14 hari kerja');
+  const [itemTitle, setItemTitle] = useState(
+    data.nama_barang || `Karton Box Standar ${data.panjang}×${data.lebar}×${data.tinggi} mm`
+  );
 
   const handlePrint = () => {
     window.print();
@@ -99,6 +102,18 @@ export default function PrintPenawaranHarga({ data, onClose, customers = [] }) {
               className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-800 font-medium"
             />
           </div>
+          <div className="sm:col-span-4">
+            <label className="block text-slate-500 font-semibold mb-1">
+              Nama Barang / Judul Item (Bisa diganti sendiri, misal: Karton Box / Box Polos / Sheet):
+            </label>
+            <input
+              type="text"
+              value={itemTitle}
+              onChange={(e) => setItemTitle(e.target.value)}
+              placeholder="Contoh: Karton Box 270x270x278 mm"
+              className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-800 font-bold"
+            />
+          </div>
         </div>
       </div>
 
@@ -148,7 +163,7 @@ export default function PrintPenawaranHarga({ data, onClose, customers = [] }) {
                 <td className="p-3 text-center border-r border-slate-300 font-medium">1</td>
                 <td className="p-3 border-r border-slate-300 space-y-1">
                   <p className="font-bold text-slate-900 text-sm">
-                    {data.nama_barang || `Karton Box Standar ${data.panjang}x${data.lebar}x${data.tinggi} mm`}
+                    {itemTitle}
                   </p>
                   <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-slate-600">
                     <p>• Model: <span className="font-semibold text-slate-800">A1 / RSC (Regular Slotted Carton)</span></p>

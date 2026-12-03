@@ -12,13 +12,16 @@ import LoadingSpinner from '../../components/common/LoadingSpinner';
 import EmptyState from '../../components/common/EmptyState';
 import SearchableSelect from '../../components/common/SearchableSelect';
 import DatePickerInput from '../../components/common/DatePickerInput';
+import PrintPO from '../../components/print/PrintPO';
 
 export default function PurchaseOrdersPage() {
   const [orders, setOrders] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [sheets, setSheets] = useState([]);
   const [salesOrders, setSalesOrders] = useState([]);
+  const [products, setProducts] = useState([]);
   const [selectedSoId, setSelectedSoId] = useState('');
+  const [printPoData, setPrintPoData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -45,14 +48,16 @@ export default function PurchaseOrdersPage() {
 
   const fetchDropdowns = async () => {
     try {
-      const [sRes, shRes, soRes] = await Promise.all([
+      const [sRes, shRes, soRes, prodRes] = await Promise.all([
         request.get(API_ENDPOINTS.PURCHASING.SUPPLIERS, { limit: 100 }),
         request.get(API_ENDPOINTS.PURCHASING.BAHAN_SHEET, { limit: 100 }),
         request.get(API_ENDPOINTS.MARKETING.SALES_ORDERS, { limit: 50 }).catch(() => ({ success: false })),
+        request.get(API_ENDPOINTS.MARKETING.PRODUCTS, { limit: 100 }).catch(() => ({ success: false })),
       ]);
       if (sRes.success) setSuppliers(sRes.data);
       if (shRes.success) setSheets(shRes.data);
       if (soRes?.success) setSalesOrders(soRes.data || []);
+      if (prodRes?.success) setProducts(prodRes.data || []);
     } catch (err) {
       console.error(err);
     }
@@ -273,6 +278,13 @@ export default function PurchaseOrdersPage() {
                     <td className="px-6 py-4 text-center">
                       <div className="flex items-center justify-center gap-1.5">
                         <button
+                          onClick={() => setPrintPoData(po)}
+                          className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-colors"
+                          title="Cetak / Simpan PDF Surat PO"
+                        >
+                          <Printer className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => handleOpenEdit(po)}
                           className="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors"
                           title="Edit PO"
@@ -351,43 +363,76 @@ export default function PurchaseOrdersPage() {
             />
           </div>
 
-          {/* Shortcut Ambil dari Sales Order (SO) */}
-          {salesOrders.length > 0 && (
-            <div className="p-3 bg-brand-50/60 border border-brand-200 rounded-xl space-y-1.5">
-              <label className="block text-xs font-bold text-brand-900">
-                ⚡ Ambil Cepat dari Sales Order (SO) — Opsional
-              </label>
-              <SearchableSelect
-                value={selectedSoId}
-                onChange={(val) => {
-                  setSelectedSoId(val);
-                  const so = salesOrders.find((o) => String(o.id) === String(val));
-                  if (so) {
-                    const qty = Number(so.qty_order || so.qty || 1000);
-                    const matchedSheet = sheets.find(
-                      (sh) =>
-                        (so.sheet_id && String(sh.id) === String(so.sheet_id)) ||
-                        (so.nama_box && sh.nama_sheet?.toLowerCase().includes(so.nama_box.toLowerCase()))
-                    );
-                    const harga = matchedSheet
-                      ? Number(matchedSheet.harga_per_lembar || 0)
-                      : Number(so.hpp_modal_sheet || so.harga_beli_sheet || 0);
-                    const itemName = matchedSheet
-                      ? `${matchedSheet.nama_sheet} (${matchedSheet.panjang_mm}x${matchedSheet.lebar_mm} mm)`
-                      : `Sheet ${so.nama_box || so.nama_barang || ''} (${so.ukuran_sheet || `${so.panjang_sheet || ''}x${so.lebar_sheet || ''}`})`;
-                    setFormData((prev) => ({
-                      ...prev,
-                      items: [{ item_name: itemName.trim(), qty, harga_satuan: harga }],
-                    }));
-                    toast.success(`Data dari ${so.nomor_so} dimuat ke item PO`);
-                  }
-                }}
-                options={salesOrders.map((so) => ({
-                  value: so.id,
-                  label: `${so.nomor_so} - ${so.customer_nama || 'Customer'} (${so.nama_box || so.nama_barang || 'Box'} • ${Number(so.qty_order || so.qty || 0).toLocaleString('id-ID')} pcs)`,
-                }))}
-                placeholder="-- Pilih SO untuk isi otomatis item & qty --"
-              />
+          {/* Shortcut Ambil dari Sales Order (SO) atau Katalog Box & Sheet */}
+          {(salesOrders.length > 0 || products.length > 0) && (
+            <div className="p-3 bg-brand-50/60 border border-brand-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {salesOrders.length > 0 && (
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-brand-900">
+                    ⚡ Ambil Cepat dari Sales Order (SO)
+                  </label>
+                  <SearchableSelect
+                    value={selectedSoId}
+                    onChange={(val) => {
+                      setSelectedSoId(val);
+                      const so = salesOrders.find((o) => String(o.id) === String(val));
+                      if (so) {
+                        const qty = Number(so.qty_order || so.qty || 1000);
+                        const matchedSheet = sheets.find(
+                          (sh) =>
+                            (so.sheet_id && String(sh.id) === String(so.sheet_id)) ||
+                            (so.nama_box && sh.nama_sheet?.toLowerCase().includes(so.nama_box.toLowerCase()))
+                        );
+                        const harga = matchedSheet
+                          ? Number(matchedSheet.harga_per_lembar || 0)
+                          : Number(so.hpp_modal_sheet || so.harga_beli_sheet || 0);
+                        const itemName = matchedSheet
+                          ? `${matchedSheet.nama_sheet} (${matchedSheet.panjang_mm}x${matchedSheet.lebar_mm} mm)`
+                          : `Sheet ${so.nama_box || so.nama_barang || ''} (${so.ukuran_sheet || `${so.panjang_sheet || ''}x${so.lebar_sheet || ''}`})`;
+                        setFormData((prev) => ({
+                          ...prev,
+                          items: [{ item_name: itemName.trim(), qty, harga_satuan: harga }],
+                        }));
+                        toast.success(`Data dari ${so.nomor_so} dimuat ke item PO`);
+                      }
+                    }}
+                    options={salesOrders.map((so) => ({
+                      value: so.id,
+                      label: `${so.nomor_so} - ${so.customer_nama || 'Customer'} (${so.nama_box || so.nama_barang || 'Box'} • ${Number(so.qty_order || so.qty || 0).toLocaleString('id-ID')} pcs)`,
+                    }))}
+                    placeholder="-- Pilih SO --"
+                  />
+                </div>
+              )}
+
+              {products.length > 0 && (
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-emerald-900">
+                    📦 Ambil Cepat dari Katalog Box & Sheet
+                  </label>
+                  <SearchableSelect
+                    value=""
+                    onChange={(val) => {
+                      const prod = products.find((p) => String(p.id) === String(val));
+                      if (prod) {
+                        const lSheet = prod.lebar_sheet || prod.panjang_sheet ? `${prod.lebar_sheet || ''}x${prod.panjang_sheet || ''} mm` : '';
+                        const itemName = `Karton Sheet ${prod.nama_barang || prod.nama_box || ''} ${lSheet}`.trim();
+                        const harga = Number(prod.harga_beli_sheet || prod.hpp_dasar || prod.harga_modal || 0);
+                        setFormData((prev) => ({
+                          ...prev,
+                          items: [{ item_name: itemName, qty: prev.items[0]?.qty || 1000, harga_satuan: harga }],
+                        }));
+                        toast.success(`Katalog "${prod.nama_barang || prod.nama_box}" dimuat ke PO`);
+                      }
+                    }}
+                    options={products.map((p) => ({
+                      value: p.id,
+                      label: `${p.nama_barang || p.nama_box} ${p.customer_nama ? `(${p.customer_nama})` : ''} — ${p.lebar_sheet || '?'}x${p.panjang_sheet || '?'} mm`,
+                    }))}
+                    placeholder="-- Pilih dari Katalog Box & Sheet --"
+                  />
+                </div>
+              )}
             </div>
           )}
 
@@ -511,6 +556,11 @@ export default function PurchaseOrdersPage() {
         isLoading={deleteLoading}
         title="Hapus Purchase Order"
         message={`Apakah Anda yakin ingin menghapus PO "${deleteDialog.name}"?`}
+      />
+      {/* Print Surat PO */}
+      <PrintPO
+        data={printPoData}
+        onClose={() => setPrintPoData(null)}
       />
     </div>
   );
