@@ -108,7 +108,7 @@ export default function AbsensiPage() {
     jam_pulang: '16:00',
     jam_lembur_selesai: '',
     jam_lembur: 0,
-    total_jam_kerja: 8.0,
+    total_jam_kerja: 7.0,
     catatan: 'Hadir jam kerja reguler',
   });
   const [formLoading, setFormLoading] = useState(false);
@@ -174,7 +174,7 @@ export default function AbsensiPage() {
       jam_pulang: '16:00',
       jam_lembur_selesai: '',
       jam_lembur: 0,
-      total_jam_kerja: 8.0,
+      total_jam_kerja: 7.0,
       catatan: 'Hadir jam kerja reguler',
     };
     const calc = calculateWorkAndOvertime(init.jam_masuk, init.jam_pulang, init.jam_istirahat_keluar, init.jam_istirahat_masuk, init.jam_lembur_selesai);
@@ -197,7 +197,7 @@ export default function AbsensiPage() {
       jam_pulang: item.jam_pulang ? item.jam_pulang.slice(0, 5) : '16:00',
       jam_lembur_selesai: item.jam_lembur_selesai ? item.jam_lembur_selesai.slice(0, 5) : '',
       jam_lembur: Number(item.jam_lembur) || 0,
-      total_jam_kerja: Number(item.total_jam_kerja) || 8.0,
+      total_jam_kerja: Number(item.total_jam_kerja) || 7.0,
       catatan: item.catatan || '',
     };
     const calc = calculateWorkAndOvertime(
@@ -302,7 +302,7 @@ export default function AbsensiPage() {
           mapped.jam = obj.Jam || obj.Time || obj.Waktu;
         }
 
-        // Kalkulasi otomatis jam pokok & jam lembur dengan aturan wajib 8 jam
+        // Kalkulasi otomatis jam pokok & jam lembur dengan aturan wajib 7 jam
         const calc = calculateWorkAndOvertime(
           mapped.jam_masuk,
           mapped.jam_pulang,
@@ -467,14 +467,14 @@ export default function AbsensiPage() {
             <div className="text-[11px] text-slate-500">Kembali kerja (1 jam break dipotong otomatis)</div>
           </div>
           <div className="p-2.5 bg-white border border-blue-100 rounded-xl">
-            <div className="text-[10px] text-slate-400 font-semibold uppercase">4. Target 8 Jam Pokok</div>
-            <div className="text-sm font-bold text-slate-800 font-mono">Wajib 8 Jam Pokok</div>
-            <div className="text-[11px] text-slate-500">Jika kerja cuman 6 jam, lembur = 0 (belum 8 jam)</div>
+            <div className="text-[10px] text-slate-400 font-semibold uppercase">4. Target 7 Jam Pokok</div>
+            <div className="text-sm font-bold text-slate-800 font-mono">Wajib 7 Jam Pokok</div>
+            <div className="text-[11px] text-slate-500">Jika kerja cuman 6 jam, lembur = 0 (belum 7 jam)</div>
           </div>
           <div className="p-2.5 bg-amber-50/80 border border-amber-200 rounded-xl">
             <div className="text-[10px] text-amber-800 font-semibold uppercase">5. Kelebihan Lembur</div>
             <div className="text-sm font-bold text-amber-800 font-mono">+ Jam Lembur (OT)</div>
-            <div className="text-[11px] text-amber-900 font-semibold">Sisa waktu bersih di atas 8 jam kerja</div>
+            <div className="text-[11px] text-amber-900 font-semibold">Sisa waktu bersih di atas 7 jam kerja</div>
           </div>
         </div>
       </div>
@@ -871,7 +871,7 @@ export default function AbsensiPage() {
               }}
               className="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-lg font-medium"
             >
-              Normal 07:00 - 16:00 (8 Jam)
+              Normal 07:00 - 16:00 (7 Jam)
             </button>
             <button
               type="button"
@@ -912,7 +912,7 @@ export default function AbsensiPage() {
           <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
             <div className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between">
               <span>Rincian Jam Kerja Pokok & Istirahat</span>
-              <span className="text-[11px] text-emerald-700 font-semibold font-mono">Wajib Penuhi 8 Jam Pokok Dulu</span>
+              <span className="text-[11px] text-emerald-700 font-semibold font-mono">Wajib Penuhi 7 Jam Pokok Dulu</span>
             </div>
             
             <div className="grid grid-cols-2 gap-3">
@@ -1025,17 +1025,17 @@ export default function AbsensiPage() {
                     Kalkulasi Jam Kerja & Status Lembur Otomatis:
                   </span>
                   <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                    liveCalc.jamBersih < 8.0 
+                    liveCalc.jamBersih < 7.0 
                       ? 'bg-amber-100 text-amber-800' 
                       : liveCalc.jamLembur > 0 
                         ? 'bg-blue-100 text-brand-800' 
                         : 'bg-emerald-100 text-emerald-800'
                   }`}>
-                    {liveCalc.jamBersih < 8.0 
-                      ? `Kerja Bersih ${liveCalc.jamBersih} Jam (Belum 8 Jam Pokok)` 
+                    {liveCalc.jamBersih < 7.0 
+                      ? `Kerja Bersih ${liveCalc.jamBersih} Jam (Belum 7 Jam Pokok)` 
                       : liveCalc.jamLembur > 0 
-                        ? `8 Jam Pokok + ${liveCalc.jamLembur} Jam OT` 
-                        : 'Pas 8 Jam Pokok Normal'}
+                        ? `7 Jam Pokok + ${liveCalc.jamLembur} Jam OT` 
+                        : 'Pas 7 Jam Pokok Normal'}
                   </span>
                 </div>
                 
@@ -1059,17 +1059,17 @@ export default function AbsensiPage() {
                 </div>
 
                 <div className="text-[11px] leading-relaxed p-2 rounded-lg bg-slate-50 border border-slate-100">
-                  {liveCalc.jamBersih < 8.0 ? (
+                  {liveCalc.jamBersih < 7.0 ? (
                     <div className="text-amber-800 font-medium">
-                      ⚠️ <strong>Belum Memenuhi 8 Jam Pokok:</strong> Total jam kerja bersih baru <strong>{liveCalc.jamBersih} Jam</strong>. Sesuai ketentuan, lembur tidak akan dihitung sebelum 8 jam kerja pokok terpenuhi (Lembur = 0 Jam).
+                      ⚠️ <strong>Belum Memenuhi 7 Jam Pokok:</strong> Total jam kerja bersih baru <strong>{liveCalc.jamBersih} Jam</strong>. Sesuai ketentuan, lembur tidak akan dihitung sebelum 7 jam kerja pokok terpenuhi (Lembur = 0 Jam).
                     </div>
                   ) : liveCalc.jamLembur > 0 ? (
                     <div className="text-brand-900 font-medium">
-                      🎉 <strong>Lembur Terhitung Otomatis:</strong> Karyawan telah memenuhi <strong>8 Jam Kerja Pokok</strong>. Kelebihan <strong>+{liveCalc.jamLembur} Jam</strong> (baik karena masuk lebih pagi di jam {formData.jam_masuk} maupun lembur sore/malam) otomatis dihitung sebagai Jam Lembur!
+                      🎉 <strong>Lembur Terhitung Otomatis:</strong> Karyawan telah memenuhi <strong>7 Jam Kerja Pokok</strong>. Kelebihan <strong>+{liveCalc.jamLembur} Jam</strong> (baik karena masuk lebih pagi di jam {formData.jam_masuk} maupun lembur sore/malam) otomatis dihitung sebagai Jam Lembur!
                     </div>
                   ) : (
                     <div className="text-emerald-800 font-medium">
-                      ✓ <strong>Tepat 8 Jam Kerja Pokok Normal:</strong> Jam kerja bersih pas 8 jam. Tidak ada lembur.
+                      ✓ <strong>Tepat 7 Jam Kerja Pokok Normal:</strong> Jam kerja bersih pas 7 jam. Tidak ada lembur.
                     </div>
                   )}
                 </div>

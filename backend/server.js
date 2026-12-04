@@ -1136,15 +1136,25 @@ app.post('/api/marketing/surat-jalan', async (req, res) => {
         );
       }
     } else {
-      // Auto populate items from Sales Order if not explicitly passed
+      // Auto populate items from Sales Order, prioritaskan hasil akhir Ikat & Packing jika sudah selesai
+      const [ikatRows] = await connection.query(
+        `SELECT COALESCE(SUM(pi.total_barang_jadi), 0) AS total_jadi
+         FROM produksi_ikat pi
+         JOIN spk_produksi spk ON pi.spk_id = spk.id
+         WHERE spk.so_id = ?`,
+        [so_id]
+      );
+      const totalHasilIkat = Number(ikatRows[0]?.total_jadi || 0);
+
       const [soItems] = await connection.query(
         'SELECT product_id, qty FROM sales_order_items WHERE so_id = ?',
         [so_id]
       );
       for (const it of soItems) {
+        const qtyKirim = totalHasilIkat > 0 && soItems.length === 1 ? totalHasilIkat : it.qty;
         await connection.query(
           `INSERT INTO surat_jalan_items (sj_id, product_id, qty_kirim, keterangan) VALUES (?, ?, ?, ?)`,
-          [sjId, it.product_id, it.qty, 'Packing ikat rapih standar pabrik']
+          [sjId, it.product_id, qtyKirim, 'Packing ikat rapih standar pabrik']
         );
       }
     }
@@ -2049,22 +2059,32 @@ app.post('/api/purchasing/penerimaan', async (req, res) => {
 
     for (const it of itemsToProcess) {
       const qtyAdd = Number(it.qty_terima ?? it.qty ?? 0);
-      const itemName = (it.item_name || it.nama_barang || '').trim();
-      if (!qtyAdd || !itemName) continue;
+      const rawName = (it.item_name || it.nama_barang || '').trim();
+      if (!qtyAdd || !rawName) continue;
+      // Bersihkan suffix ukuran seperti " (1683x712 mm)" agar cocok dengan nama_sheet di master
+      const cleanName = rawName.replace(/\s*\(\d+\s*[x×]\s*\d+\s*mm\)\s*$/i, '').trim();
 
       const [sheetRows] = await db.query(
-        'SELECT id FROM bahan_sheet WHERE LOWER(nama_sheet) = LOWER(?) OR ? LIKE CONCAT("%", nama_sheet, "%") OR nama_sheet LIKE CONCAT("%", ?, "%") LIMIT 1',
-        [itemName, itemName, itemName]
+        'SELECT id FROM bahan_baku_sheet WHERE LOWER(nama_sheet) = LOWER(?) OR LOWER(nama_sheet) = LOWER(?) OR ? LIKE CONCAT("%", nama_sheet, "%") OR nama_sheet LIKE CONCAT("%", ?, "%") LIMIT 1',
+        [rawName, cleanName, rawName, cleanName]
       );
       if (sheetRows.length > 0) {
-        await db.query('UPDATE bahan_sheet SET stok_lembar = stok_lembar + ? WHERE id = ?', [qtyAdd, sheetRows[0].id]);
+        await db.query('UPDATE bahan_baku_sheet SET stok_lembar = stok_lembar + ? WHERE id = ?', [qtyAdd, sheetRows[0].id]);
       } else {
         const [pembantuRows] = await db.query(
-          'SELECT id FROM bahan_pembantu WHERE LOWER(nama_bahan) = LOWER(?) OR ? LIKE CONCAT("%", nama_bahan, "%") OR nama_bahan LIKE CONCAT("%", ?, "%") LIMIT 1',
-          [itemName, itemName, itemName]
+          'SELECT id FROM bahan_pembantu WHERE LOWER(nama_bahan) = LOWER(?) OR LOWER(nama_bahan) = LOWER(?) OR ? LIKE CONCAT("%", nama_bahan, "%") OR nama_bahan LIKE CONCAT("%", ?, "%") LIMIT 1',
+          [rawName, cleanName, rawName, cleanName]
         );
         if (pembantuRows.length > 0) {
           await db.query('UPDATE bahan_pembantu SET stok = stok + ? WHERE id = ?', [qtyAdd, pembantuRows[0].id]);
+        } else {
+          // Auto-create di bahan_baku_sheet jika belum ada di master
+          const autoKode = `BBS-${Date.now().toString().slice(-4)}`;
+          await db.query(
+            `INSERT INTO bahan_baku_sheet (kode_sheet, nama_sheet, supplier_id, flute, substansi, panjang_mm, lebar_mm, stok_lembar, harga_per_lembar, min_stok)
+             VALUES (?, ?, ?, 'B/F', 'K125/M125/K125', 0, 0, ?, 0, 500)`,
+            [autoKode, cleanName || rawName, supplier_id, qtyAdd]
+          );
         }
       }
     }
@@ -2788,7 +2808,23 @@ app.post('/api/produksi/ikat', async (req, res) => {
       }
     }
     await db.query("UPDATE spk_produksi SET tahapan_sekarang = 'Selesai', status = 'Selesai' WHERE id = ?", [spk_id]);
-    res.json({ success: true, message: 'Proses ikat strapping selesai dicatat' });
+
+    // Tambah stok Barang Jadi (FG) di tabel products sesuai total_barang_jadi hasil ikat
+    if (totPcs > 0 && spk_id) {
+      const [spkRows] = await db.query('SELECT nama_box FROM spk_produksi WHERE id = ?', [spk_id]);
+      if (spkRows.length > 0 && spkRows[0].nama_box) {
+        const namaBox = spkRows[0].nama_box.trim();
+        const [prodRows] = await db.query(
+          'SELECT id FROM products WHERE LOWER(nama_barang) = LOWER(?) OR ? LIKE CONCAT("%", nama_barang, "%") OR nama_barang LIKE CONCAT("%", ?, "%") LIMIT 1',
+          [namaBox, namaBox, namaBox]
+        );
+        if (prodRows.length > 0) {
+          await db.query('UPDATE products SET stok_fg = COALESCE(stok_fg, 0) + ? WHERE id = ?', [totPcs, prodRows[0].id]);
+        }
+      }
+    }
+
+    res.json({ success: true, message: 'Proses ikat strapping selesai dicatat & stok FG bertambah' });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Database error: ' + err.message, error: err.code });
   }
