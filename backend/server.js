@@ -88,7 +88,7 @@ async function initTipeBahanSheetTable() {
       } catch (_) {
         try {
           await db.query(`ALTER TABLE bahan_baku_sheet ADD COLUMN flute VARCHAR(50) DEFAULT 'B/F'`);
-        } catch (_) {}
+        } catch (_) { }
       }
     }
     try {
@@ -900,7 +900,7 @@ app.post('/api/marketing/sales-orders', async (req, res) => {
     }
 
     const subtotal = items.reduce((sum, it) => sum + (Number(it.qty) * Number(it.harga_satuan)), 0);
-    
+
     // Check customer PKP status from DB
     const [custRows] = await connection.query('SELECT npwp FROM customers WHERE id = ?', [customer_id]);
     const custNpwp = custRows.length ? (custRows[0].npwp || '').trim() : '';
@@ -908,9 +908,9 @@ app.post('/api/marketing/sales-orders', async (req, res) => {
 
     const isPpn = isCustomerNonPkp
       ? false
-      : (req.body.is_ppn !== undefined 
-          ? Boolean(req.body.is_ppn) 
-          : (req.body.kenakan_ppn !== false && req.body.tipe_pajak !== 'Non-PPN'));
+      : (req.body.is_ppn !== undefined
+        ? Boolean(req.body.is_ppn)
+        : (req.body.kenakan_ppn !== false && req.body.tipe_pajak !== 'Non-PPN'));
     const ppn = isPpn ? (req.body.ppn !== undefined ? Number(req.body.ppn) : Math.round(subtotal * 0.11)) : 0;
     const total_nilai = subtotal + ppn;
     const nomor_so = `SO-${Date.now().toString().slice(-6)}`;
@@ -1000,7 +1000,7 @@ app.post('/api/marketing/sales-orders/:id/generate-spk', async (req, res) => {
     const so = orders[0];
     const item = items[0] || {};
     const nomor_spk = `SPK-${Date.now().toString().slice(-6)}`;
-    
+
     const pBox = Number(item.panjang_mm || 0) || 390;
     const lBox = Number(item.lebar_mm || 0) || 290;
     const tBox = Number(item.tinggi_mm || 0) || 270;
@@ -1055,10 +1055,10 @@ app.post('/api/marketing/sales-orders/:id/generate-spk', async (req, res) => {
       status: 'Berjalan'
     };
 
-    res.json({ 
-      success: true, 
-      message: `SPK ${nomor_spk} berhasil digenerate dari Sales Order`, 
-      data: fullSpkData 
+    res.json({
+      success: true,
+      message: `SPK ${nomor_spk} berhasil digenerate dari Sales Order`,
+      data: fullSpkData
     });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Database error: ' + err.message, error: err.code });
@@ -2510,7 +2510,7 @@ app.get('/api/produksi/spk/:id', async (req, res) => {
       [req.params.id]
     );
     if (rows.length === 0) return res.status(404).json({ success: false, message: 'SPK tidak ditemukan' });
-    
+
     const spk = rows[0];
     const pBox = Number(spk.panjang_mm || 0) || 390;
     const lBox = Number(spk.lebar_mm || 0) || 290;
@@ -3629,8 +3629,8 @@ app.get('/api/accounting/laporan-kas-harian', async (req, res) => {
     });
 
     const saldoAkhir = saldoAwal + mutasiMasuk - mutasiKeluar;
-    const displayTanggal = filterStart && filterEnd && filterStart !== filterEnd 
-      ? `${filterStart} s/d ${filterEnd}` 
+    const displayTanggal = filterStart && filterEnd && filterStart !== filterEnd
+      ? `${filterStart} s/d ${filterEnd}`
       : (filterStart || new Date().toISOString().split('T')[0]);
 
     res.json({
@@ -3704,8 +3704,8 @@ app.get('/api/accounting/laporan-bank-harian', async (req, res) => {
     });
 
     const saldoAkhir = saldoAwal + mutasiMasuk - mutasiKeluar;
-    const displayTanggal = filterStart && filterEnd && filterStart !== filterEnd 
-      ? `${filterStart} s/d ${filterEnd}` 
+    const displayTanggal = filterStart && filterEnd && filterStart !== filterEnd
+      ? `${filterStart} s/d ${filterEnd}`
       : (filterStart || new Date().toISOString().split('T')[0]);
 
     res.json({
@@ -4026,7 +4026,7 @@ app.get('/api/accounting/neraca', async (req, res) => {
       if (Number(sheetStock[0]?.total_sheet || 0) > 0) {
         persediaanVal = Number(sheetStock[0].total_sheet);
       }
-    } catch (_) {}
+    } catch (_) { }
 
     let kasBankVal = Number(kasBankRows[0]?.total_kas_bank || 0);
     if (kasBankVal <= 0) kasBankVal = 48500000;
@@ -4392,10 +4392,10 @@ function calculateWorkAndOvertime(jamMasuk, jamPulang, jamIstirahatKeluar, jamIs
 
 app.post('/api/payroll/absensi', async (req, res) => {
   try {
-    const { 
-      karyawan_id, tanggal, status_kehadiran, 
-      jam_masuk, jam_istirahat_keluar, jam_istirahat_masuk, jam_pulang, 
-      jam_lembur_selesai, jam_lembur, total_jam_kerja, catatan 
+    const {
+      karyawan_id, tanggal, status_kehadiran,
+      jam_masuk, jam_istirahat_keluar, jam_istirahat_masuk, jam_pulang,
+      jam_lembur_selesai, jam_lembur, total_jam_kerja, catatan
     } = req.body;
     const [emp] = await db.query('SELECT nik FROM karyawan WHERE id = ?', [karyawan_id]);
     const nik = emp.length > 0 ? emp[0].nik : 'EMP-001';
@@ -4418,16 +4418,16 @@ app.post('/api/payroll/absensi', async (req, res) => {
         `INSERT INTO absensi (karyawan_id, nik, tanggal, status_kehadiran, jam_masuk, jam_istirahat_keluar, jam_istirahat_masuk, jam_pulang, jam_lembur_selesai, jam_lembur, total_jam_kerja, metode, catatan)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Manual HR', ?)`,
         [
-          karyawan_id, 
-          nik, 
-          tanggal || new Date().toISOString().split('T')[0], 
-          status_kehadiran || 'Hadir', 
-          jam_masuk || '08:00', 
+          karyawan_id,
+          nik,
+          tanggal || new Date().toISOString().split('T')[0],
+          status_kehadiran || 'Hadir',
+          jam_masuk || '08:00',
           jam_istirahat_keluar || null,
           jam_istirahat_masuk || null,
-          jam_pulang || '16:00', 
+          jam_pulang || '16:00',
           jam_lembur_selesai || null,
-          otHours, 
+          otHours,
           workHours,
           catatan || 'Presensi Manual HR'
         ]
@@ -4441,8 +4441,8 @@ app.post('/api/payroll/absensi', async (req, res) => {
       );
     }
 
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       message: `Presensi berhasil dicatat: ${workHours} Jam Kerja Pokok, ${otHours} Jam Lembur`,
       data: { jamPokok: workHours, jamLembur: otHours }
     });
@@ -4453,10 +4453,10 @@ app.post('/api/payroll/absensi', async (req, res) => {
 
 app.put('/api/payroll/absensi/:id', async (req, res) => {
   try {
-    const { 
-      karyawan_id, tanggal, status_kehadiran, 
-      jam_masuk, jam_istirahat_keluar, jam_istirahat_masuk, jam_pulang, 
-      jam_lembur_selesai, jam_lembur, catatan 
+    const {
+      karyawan_id, tanggal, status_kehadiran,
+      jam_masuk, jam_istirahat_keluar, jam_istirahat_masuk, jam_pulang,
+      jam_lembur_selesai, jam_lembur, catatan
     } = req.body;
 
     const calc = calculateWorkAndOvertime(
@@ -4522,8 +4522,8 @@ app.put('/api/payroll/absensi/:id', async (req, res) => {
       }
     }
 
-    res.json({ 
-      success: true, 
+    res.json({
+      success: true,
       message: `Data absensi berhasil diperbarui: ${workHours} Jam Kerja Pokok, ${otHours} Jam Lembur`,
       data: { jamPokok: workHours, jamLembur: otHours }
     });
@@ -4792,15 +4792,15 @@ app.post('/api/payroll/generate', async (req, res) => {
 
       const hariKerja = realHadir > 0 ? realHadir : 25;
       const jamLembur = realHadir > 0 ? realLembur : 10;
-      
+
       // Sesuai Revisi Client Item 12: Gaji Pokok Harian (Hari Kerja * Upah Harian) vs Bulanan Tetap
       const isHarian = (k.tipe_gaji || '').toLowerCase() === 'harian';
-      const upahHarian = Number(k.upah_harian || 0) > 0 
-        ? Number(k.upah_harian) 
+      const upahHarian = Number(k.upah_harian || 0) > 0
+        ? Number(k.upah_harian)
         : Math.round(Number(k.gaji_pokok || 0) / 25);
-      
-      const gajiPokokDihitung = isHarian 
-        ? Math.round(hariKerja * upahHarian) 
+
+      const gajiPokokDihitung = isHarian
+        ? Math.round(hariKerja * upahHarian)
         : Number(k.gaji_pokok || 0);
 
       const upahLembur = jamLembur * Number(k.tarif_lembur_perjam || 25000);
