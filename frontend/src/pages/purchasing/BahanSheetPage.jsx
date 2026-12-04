@@ -27,6 +27,7 @@ export default function BahanSheetPage() {
   const navigate = useNavigate();
   const [sheetList, setSheetList] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
+  const [salesOrders, setSalesOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -190,6 +191,12 @@ export default function BahanSheetPage() {
   useEffect(() => {
     fetchSuppliers();
     fetchTipeList();
+    request
+      .get(API_ENDPOINTS.MARKETING.SALES_ORDERS, { limit: 100 })
+      .then((res) => {
+        if (res?.success) setSalesOrders(res.data || []);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -567,6 +574,40 @@ export default function BahanSheetPage() {
         size="md"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
+          {!isEditing && salesOrders.length > 0 && (
+            <div className="p-3 bg-brand-50/70 border border-brand-200 rounded-xl space-y-1.5">
+              <label className="block text-xs font-bold text-brand-900">
+                ⚡ Ambil Cepat dari Sales Order (SO) — Opsional
+              </label>
+              <SearchableSelect
+                value=""
+                onChange={(val) => {
+                  const so = salesOrders.find((o) => String(o.id) === String(val));
+                  if (so) {
+                    const flute = so.tipe_flute || formData.flute;
+                    const pSheet = Number(so.panjang_sheet || so.panjang || 1000);
+                    const lSheet = Number(so.lebar_sheet || so.lebar || 1200);
+                    setFormData((prev) => ({
+                      ...prev,
+                      nama_sheet: `KARTON SHEET ${so.nama_box || so.nama_barang || ''} (${pSheet}x${lSheet})`.trim(),
+                      flute,
+                      substansi: so.substansi || prev.substansi,
+                      panjang_mm: pSheet,
+                      lebar_mm: lSheet,
+                      stok_lembar: 0,
+                    }));
+                    toast.success(`Data sheet dari ${so.nomor_so} (${so.customer_nama}) dimuat!`);
+                  }
+                }}
+                options={salesOrders.map((so) => ({
+                  value: so.id,
+                  label: `${so.nomor_so} - ${so.customer_nama || 'Customer'} (${so.nama_box || so.nama_barang || 'Box'})`,
+                }))}
+                placeholder="-- Pilih SO untuk isi otomatis nama & ukuran sheet --"
+              />
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Kode Sheet</label>
