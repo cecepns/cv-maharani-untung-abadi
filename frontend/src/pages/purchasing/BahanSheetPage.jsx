@@ -28,6 +28,7 @@ export default function BahanSheetPage() {
   const [sheetList, setSheetList] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [salesOrders, setSalesOrders] = useState([]);
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -195,6 +196,12 @@ export default function BahanSheetPage() {
       .get(API_ENDPOINTS.MARKETING.SALES_ORDERS, { limit: 100 })
       .then((res) => {
         if (res?.success) setSalesOrders(res.data || []);
+      })
+      .catch(() => {});
+    request
+      .get(API_ENDPOINTS.MARKETING.PRODUCTS, { limit: 100 })
+      .then((res) => {
+        if (res?.success) setProducts(res.data || []);
       })
       .catch(() => {});
   }, []);
@@ -574,37 +581,85 @@ export default function BahanSheetPage() {
         size="md"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          {!isEditing && salesOrders.length > 0 && (
-            <div className="p-3 bg-brand-50/70 border border-brand-200 rounded-xl space-y-1.5">
-              <label className="block text-xs font-bold text-brand-900">
-                ⚡ Ambil Cepat dari Sales Order (SO) — Opsional
-              </label>
-              <SearchableSelect
-                value=""
-                onChange={(val) => {
-                  const so = salesOrders.find((o) => String(o.id) === String(val));
-                  if (so) {
-                    const flute = so.tipe_flute || formData.flute;
-                    const pSheet = Number(so.panjang_sheet || so.panjang || 1000);
-                    const lSheet = Number(so.lebar_sheet || so.lebar || 1200);
-                    setFormData((prev) => ({
-                      ...prev,
-                      nama_sheet: `KARTON SHEET ${so.nama_box || so.nama_barang || ''} (${pSheet}x${lSheet})`.trim(),
-                      flute,
-                      substansi: so.substansi || prev.substansi,
-                      panjang_mm: pSheet,
-                      lebar_mm: lSheet,
-                      stok_lembar: 0,
-                    }));
-                    toast.success(`Data sheet dari ${so.nomor_so} (${so.customer_nama}) dimuat!`);
-                  }
-                }}
-                options={salesOrders.map((so) => ({
-                  value: so.id,
-                  label: `${so.nomor_so} - ${so.customer_nama || 'Customer'} (${so.nama_box || so.nama_barang || 'Box'})`,
-                }))}
-                placeholder="-- Pilih SO untuk isi otomatis nama & ukuran sheet --"
-              />
+          {!isEditing && (products.length > 0 || salesOrders.length > 0) && (
+            <div className="p-3 bg-brand-50/70 border border-brand-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {products.length > 0 && (
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-emerald-900">
+                    📦 Ambil dari Katalog Box & Sheet (Estimasi)
+                  </label>
+                  <SearchableSelect
+                    value=""
+                    onChange={(val) => {
+                      const prod = products.find((p) => String(p.id) === String(val));
+                      if (prod) {
+                        const pSheet = Number(prod.panjang_sheet || prod.panjang || 1000);
+                        const lSheet = Number(prod.lebar_sheet || prod.lebar || 1200);
+                        setFormData((prev) => ({
+                          ...prev,
+                          nama_sheet: `KARTON SHEET ${prod.nama_barang || prod.nama_box || ''} (${lSheet}x${pSheet})`.trim(),
+                          flute: prod.tipe_flute || prev.flute,
+                          substansi: prod.substansi || prev.substansi,
+                          panjang_mm: pSheet,
+                          lebar_mm: lSheet,
+                          stok_lembar: 0,
+                        }));
+                        toast.success(`Ukuran sheet ${lSheet}×${pSheet} mm dari "${prod.nama_barang}" dimuat!`);
+                      }
+                    }}
+                    options={products.map((p) => ({
+                      value: p.id,
+                      label: `${p.nama_barang || p.nama_box} ${p.customer_nama ? `(${p.customer_nama})` : ''} — ${p.lebar_sheet || '?'}×${p.panjang_sheet || '?'} mm`,
+                    }))}
+                    placeholder="-- Pilih dari Katalog Box & Sheet --"
+                  />
+                </div>
+              )}
+
+              {salesOrders.length > 0 && (
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-brand-900">
+                    ⚡ Ambil dari Sales Order (SO)
+                  </label>
+                  <SearchableSelect
+                    value=""
+                    onChange={(val) => {
+                      const so = salesOrders.find((o) => String(o.id) === String(val));
+                      if (so) {
+                        const firstItem = so.items?.[0] || {};
+                        const matchedProd = products.find(
+                          (p) =>
+                            (firstItem.product_id && String(p.id) === String(firstItem.product_id)) ||
+                            (firstItem.nama_barang && p.nama_barang?.toLowerCase() === firstItem.nama_barang.toLowerCase())
+                        );
+                        const namaBox = firstItem.nama_barang || so.nama_box || so.nama_barang || 'Box';
+                        const flute = matchedProd?.tipe_flute || so.tipe_flute || formData.flute;
+                        const substansi = matchedProd?.substansi || so.substansi || formData.substansi;
+                        const pSheet = Number(matchedProd?.panjang_sheet || so.panjang_sheet || so.panjang || 1000);
+                        const lSheet = Number(matchedProd?.lebar_sheet || so.lebar_sheet || so.lebar || 1200);
+                        setFormData((prev) => ({
+                          ...prev,
+                          nama_sheet: `KARTON SHEET ${namaBox} (${lSheet}x${pSheet})`.trim(),
+                          flute,
+                          substansi,
+                          panjang_mm: pSheet,
+                          lebar_mm: lSheet,
+                          stok_lembar: 0,
+                        }));
+                        toast.success(`Data sheet dari ${so.nomor_so} (${lSheet}×${pSheet} mm) dimuat!`);
+                      }
+                    }}
+                    options={salesOrders.map((so) => {
+                      const itemNama = so.items?.[0]?.nama_barang || so.nama_box || so.nama_barang || 'Box';
+                      return {
+                        value: so.id,
+                        label: `${so.nomor_so} - ${so.customer_nama || 'Customer'} (${itemNama})`,
+                      };
+                    })}
+                    placeholder="-- Pilih SO --"
+                  />
+                </div>
+              )}
             </div>
           )}
 
