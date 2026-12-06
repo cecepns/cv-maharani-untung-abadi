@@ -17,6 +17,9 @@ import DatePickerInput from '../../components/common/DatePickerInput';
 export default function InvoicesPage() {
   const [invoices, setInvoices] = useState([]);
   const [salesOrders, setSalesOrders] = useState([]);
+  const [suratJalanList, setSuratJalanList] = useState([]);
+  const [spkList, setSpkList] = useState([]);
+  const [ikatList, setIkatList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -114,12 +117,36 @@ export default function InvoicesPage() {
     setIsModalOpen(true);
   };
 
+  const getActualBillingForSO = (so) => {
+    if (!so) return { sub: 0, p: 0, total: 0, qty: 0 };
+    const matchedSj = suratJalanList.find((sj) => String(sj.so_id) === String(so.id));
+    const sjQty = (matchedSj?.items || []).reduce((sum, it) => sum + Number(it.qty_kirim || it.qty || 0), 0);
+
+    const matchedSpk = spkList.find((s) => String(s.so_id) === String(so.id));
+    const ikatQty = matchedSpk
+      ? ikatList
+          .filter((ik) => String(ik.spk_id) === String(matchedSpk.id))
+          .reduce((sum, ik) => sum + Number(ik.total_barang_jadi || ik.total_pcs || 0), 0)
+      : 0;
+
+    const actualQty = sjQty > 0 ? sjQty : ikatQty;
+    const hargaSatuan = Number(so.items?.[0]?.harga_satuan || 0);
+    if (actualQty > 0 && hargaSatuan > 0) {
+      const sub = actualQty * hargaSatuan;
+      const hasPpn = Number(so.ppn || 0) > 0;
+      const p = hasPpn ? Math.round(sub * 0.11) : 0;
+      return { sub, p, total: sub + p, qty: actualQty };
+    }
+    const sub = Number(so.subtotal || 0);
+    const p = Number(so.ppn || 0);
+    const total = Number(so.total_nilai || sub + p);
+    return { sub, p, total, qty: Number(so.items?.[0]?.qty || 0) };
+  };
+
   const handleSOSelect = (soId) => {
-    const so = salesOrders.find(s => s.id === parseInt(soId, 10));
+    const so = salesOrders.find((s) => s.id === parseInt(soId, 10));
     if (so) {
-      const sub = Number(so.subtotal || 0);
-      const p = Number(so.ppn || 0);
-      const total = Number(so.total_nilai || (sub + p));
+      const { sub, p, total } = getActualBillingForSO(so);
       setFormData({
         ...formData,
         so_id: so.id,
@@ -343,10 +370,13 @@ export default function InvoicesPage() {
             <SearchableSelect
               value={formData.so_id}
               onChange={(val) => handleSOSelect(val)}
-              options={salesOrders.map((so) => ({
-                value: so.id,
-                label: `${so.nomor_so} - ${so.nama_customer || so.customer_nama || 'Customer'} (Rp ${Number(so.total_nilai || 0).toLocaleString('id-ID')})`,
-              }))}
+              options={salesOrders.map((so) => {
+                const { total, qty } = getActualBillingForSO(so);
+                return {
+                  value: so.id,
+                  label: `${so.nomor_so} - ${so.nama_customer || so.customer_nama || 'Customer'} (${qty > 0 ? `${qty.toLocaleString('id-ID')} Pcs • ` : ''}Rp ${total.toLocaleString('id-ID')})`,
+                };
+              })}
               placeholder="Cari & pilih nomor Sales Order..."
             />
           </div>

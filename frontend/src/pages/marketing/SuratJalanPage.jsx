@@ -269,7 +269,16 @@ export default function SuratJalanPage() {
                     <td className="px-6 py-4 text-center">
                       <div className="flex items-center justify-center gap-1.5">
                         <button
-                          onClick={() => setPrintData(sj)}
+                          onClick={() => {
+                            const matchedSpk = spkList.find((s) => String(s.so_id) === String(sj.so_id));
+                            const matchedIkat = matchedSpk
+                              ? ikatList.find((ik) => String(ik.spk_id) === String(matchedSpk.id))
+                              : null;
+                            setPrintData({
+                              ...sj,
+                              isi_per_ikat: Number(matchedIkat?.isi_per_ikat || sj.isi_per_ikat || 25),
+                            });
+                          }}
                           className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg shadow-2xs transition-colors"
                           title="Cetak Surat Jalan Resmi"
                         >

@@ -19,7 +19,7 @@ export default function PrintSuratJalan({ data, onClose }) {
     }
   ]).map((it) => {
     const qty = Number(it.qty_kirim || it.qty || 107);
-    const isi = Number(it.isi_per_ikat || 25);
+    const isi = Number(it.isi_per_ikat || data.isi_per_ikat || 25);
     const fullIkat = Math.floor(qty / isi);
     const sisa = qty % isi;
     return {
