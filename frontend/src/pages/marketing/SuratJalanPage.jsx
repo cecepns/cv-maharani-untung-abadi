@@ -17,6 +17,8 @@ import DatePickerInput from '../../components/common/DatePickerInput';
 export default function SuratJalanPage() {
   const [suratJalan, setSuratJalan] = useState([]);
   const [salesOrders, setSalesOrders] = useState([]);
+  const [spkList, setSpkList] = useState([]);
+  const [ikatList, setIkatList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -73,6 +75,13 @@ export default function SuratJalanPage() {
 
   useEffect(() => {
     fetchDropdowns();
+    Promise.all([
+      request.get(API_ENDPOINTS.PRODUKSI.SPK, { limit: 100 }).catch(() => null),
+      request.get(API_ENDPOINTS.PRODUKSI.IKAT, { limit: 100 }).catch(() => null),
+    ]).then(([spkRes, ikatRes]) => {
+      if (spkRes?.success) setSpkList(spkRes.data || []);
+      if (ikatRes?.success) setIkatList(ikatRes.data || []);
+    });
   }, []);
 
   useEffect(() => {
@@ -327,10 +336,26 @@ export default function SuratJalanPage() {
             <SearchableSelect
               value={formData.so_id}
               onChange={(val) => setFormData({ ...formData, so_id: val })}
-              options={salesOrders.map((so) => ({
-                value: so.id,
-                label: `${so.nomor_so} - ${so.nama_customer || so.customer_nama || 'Customer'} (Rp ${Number(so.total_nilai || 0).toLocaleString('id-ID')})`,
-              }))}
+              options={salesOrders.map((so) => {
+                const matchedSpk = spkList.find((s) => String(s.so_id) === String(so.id));
+                const matchedIkat = matchedSpk
+                  ? ikatList.filter((ik) => String(ik.spk_id) === String(matchedSpk.id))
+                  : [];
+                const totalIkatPcs = matchedIkat.reduce(
+                  (sum, ik) => sum + Number(ik.total_barang_jadi || ik.total_pcs || 0),
+                  0
+                );
+                const hargaSatuan = Number(so.items?.[0]?.harga_satuan || 0);
+                const nilaiDisplay =
+                  totalIkatPcs > 0 && hargaSatuan > 0
+                    ? totalIkatPcs * hargaSatuan
+                    : Number(so.total_nilai || 0);
+                const qtyInfo = totalIkatPcs > 0 ? `${totalIkatPcs.toLocaleString('id-ID')} Pcs • ` : '';
+                return {
+                  value: so.id,
+                  label: `${so.nomor_so} - ${so.nama_customer || so.customer_nama || 'Customer'} (${qtyInfo}Rp ${nilaiDisplay.toLocaleString('id-ID')})`,
+                };
+              })}
               placeholder="Cari & pilih nomor Sales Order..."
             />
           </div>
