@@ -16,6 +16,8 @@ import DatePickerInput from '../../components/common/DatePickerInput';
 export default function CetakPage() {
   const [cetakList, setCetakList] = useState([]);
   const [spkList, setSpkList] = useState([]);
+  const [lpbList, setLpbList] = useState([]);
+  const [poList, setPoList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -71,6 +73,13 @@ export default function CetakPage() {
 
   useEffect(() => {
     fetchSPK();
+    Promise.all([
+      request.get(API_ENDPOINTS.PURCHASING.PENERIMAAN, { limit: 100 }).catch(() => null),
+      request.get(API_ENDPOINTS.PURCHASING.ORDERS, { limit: 100 }).catch(() => null),
+    ]).then(([lpbRes, poRes]) => {
+      if (lpbRes?.success) setLpbList(lpbRes.data || []);
+      if (poRes?.success) setPoList(poRes.data || []);
+    });
   }, []);
 
   useEffect(() => {
@@ -288,7 +297,37 @@ export default function CetakPage() {
                 label: `${s.nomor_spk} - ${s.nama_box} (${s.customer_nama})`,
               }))}
               value={formData.spk_id}
-              onChange={(val) => setFormData({ ...formData, spk_id: val })}
+              onChange={(val) => {
+                const spk = spkList.find((s) => String(s.id) === String(val));
+                let qtyMasuk = spk ? Number(spk.qty_target || 0) : formData.qty_masuk;
+                if (spk && spk.nama_box) {
+                  const keyword = spk.nama_box.toLowerCase();
+                  const matchingPo = poList.find((po) =>
+                    (po.items || []).some((it) => (it.item_name || '').toLowerCase().includes(keyword))
+                  );
+                  const matchingLpb = matchingPo
+                    ? lpbList.find((l) => String(l.po_id) === String(matchingPo.id))
+                    : null;
+                  if (matchingLpb) {
+                    let lpbItems = [];
+                    try {
+                      const raw = localStorage.getItem(`lpb_items_${matchingLpb.id}`);
+                      if (raw) lpbItems = JSON.parse(raw);
+                    } catch {}
+                    if (lpbItems.length === 0 && Array.isArray(matchingLpb.items)) {
+                      lpbItems = matchingLpb.items;
+                    }
+                    const totalLpb = lpbItems.reduce((sum, it) => sum + Number(it.qty_terima ?? it.qty ?? 0), 0);
+                    if (totalLpb > 0) qtyMasuk = totalLpb;
+                  }
+                }
+                setFormData({
+                  ...formData,
+                  spk_id: val,
+                  qty_masuk: qtyMasuk,
+                  qty_bagus: Math.max(0, qtyMasuk - Number(formData.qty_reject || 0)),
+                });
+              }}
               placeholder="-- Cari SPK Produksi --"
             />
           </div>

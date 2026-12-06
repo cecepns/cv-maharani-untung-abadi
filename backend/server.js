@@ -2819,7 +2819,7 @@ app.post('/api/produksi/ikat', async (req, res) => {
           [namaBox, namaBox, namaBox]
         );
         if (prodRows.length > 0) {
-          await db.query('UPDATE products SET stok_fg = COALESCE(stok_fg, 0) + ? WHERE id = ?', [totPcs, prodRows[0].id]);
+          await db.query('UPDATE products SET stok_qty = COALESCE(stok_qty, 0) + ? WHERE id = ?', [totPcs, prodRows[0].id]);
         }
       }
     }

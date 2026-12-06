@@ -16,6 +16,7 @@ import DatePickerInput from '../../components/common/DatePickerInput';
 export default function NotaBeliPage() {
   const [notaList, setNotaList] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [lpbList, setLpbList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -39,8 +40,12 @@ export default function NotaBeliPage() {
 
   const fetchOrders = async () => {
     try {
-      const res = await request.get(API_ENDPOINTS.PURCHASING.ORDERS, { limit: 100 });
+      const [res, lpbRes] = await Promise.all([
+        request.get(API_ENDPOINTS.PURCHASING.ORDERS, { limit: 100 }),
+        request.get(API_ENDPOINTS.PURCHASING.PENERIMAAN, { limit: 100 }).catch(() => null),
+      ]);
       if (res.success) setOrders(res.data);
+      if (lpbRes?.success) setLpbList(lpbRes.data || []);
     } catch (err) {
       console.error(err);
     }
@@ -115,13 +120,33 @@ export default function NotaBeliPage() {
   };
 
   const handlePOSelect = (poId) => {
-    const po = orders.find(o => o.id === parseInt(poId, 10));
+    const po = orders.find((o) => o.id === parseInt(poId, 10));
     if (po) {
+      let tagihan = Number(po.total_nilai || 0);
+      const matchingLpb = lpbList.find((l) => String(l.po_id) === String(po.id));
+      if (matchingLpb) {
+        let lpbItems = [];
+        try {
+          const raw = localStorage.getItem(`lpb_items_${matchingLpb.id}`);
+          if (raw) lpbItems = JSON.parse(raw);
+        } catch {}
+        if (lpbItems.length === 0 && Array.isArray(matchingLpb.items)) {
+          lpbItems = matchingLpb.items;
+        }
+        if (lpbItems.length > 0 && Array.isArray(po.items) && po.items.length > 0) {
+          tagihan = lpbItems.reduce((sum, it, idx) => {
+            const poItem = po.items[idx] || po.items[0];
+            const qty = Number(it.qty_terima ?? it.qty ?? 0);
+            const harga = Number(poItem?.harga_satuan || 0);
+            return sum + qty * harga;
+          }, 0);
+        }
+      }
       setFormData({
         ...formData,
         po_id: po.id,
         supplier_id: po.supplier_id,
-        total_tagihan: po.total_nilai,
+        total_tagihan: tagihan,
       });
     }
   };

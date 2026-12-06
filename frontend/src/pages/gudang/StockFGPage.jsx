@@ -11,6 +11,8 @@ import EmptyState from '../../components/common/EmptyState';
 
 export default function StockFGPage() {
   const [stockList, setStockList] = useState([]);
+  const [ikatList, setIkatList] = useState([]);
+  const [spkList, setSpkList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -29,6 +31,12 @@ export default function StockFGPage() {
         setStockList(res.data);
         setPagination(res.pagination);
       }
+      const [ikatRes, spkRes] = await Promise.all([
+        request.get(API_ENDPOINTS.PRODUKSI.IKAT, { limit: 100 }).catch(() => null),
+        request.get(API_ENDPOINTS.PRODUKSI.SPK, { limit: 100 }).catch(() => null),
+      ]);
+      if (ikatRes?.success) setIkatList(ikatRes.data || []);
+      if (spkRes?.success) setSpkList(spkRes.data || []);
     } catch (err) {
       toast.error('Gagal memuat stok barang jadi: ' + err.message);
     } finally {
@@ -114,7 +122,17 @@ export default function StockFGPage() {
                         {Number(b.stok_qty).toLocaleString('id-ID')} Pcs
                       </span>
                       <div className="text-[11px] text-slate-400">
-                        ± {Math.round(b.stok_qty / 25)} Ikat (@25 pcs)
+                        {(() => {
+                          const matchedSpk = spkList.find(
+                            (s) => s.nama_box && b.nama_barang && s.nama_box.toLowerCase() === b.nama_barang.toLowerCase()
+                          );
+                          const matchedIkat = matchedSpk
+                            ? ikatList.find((ik) => String(ik.spk_id) === String(matchedSpk.id))
+                            : null;
+                          const isiPerIkat = Number(matchedIkat?.isi_per_ikat || 25);
+                          const jmlIkat = Math.floor(Number(b.stok_qty || 0) / isiPerIkat);
+                          return `± ${jmlIkat} Ikat (@${isiPerIkat} pcs)`;
+                        })()}
                       </div>
                     </td>
                     <td className="px-6 py-4">
