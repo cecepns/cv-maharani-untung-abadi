@@ -122,12 +122,13 @@ export default function InvoicesPage() {
     const matchedSj = suratJalanList.find((sj) => String(sj.so_id) === String(so.id));
     const sjQty = (matchedSj?.items || []).reduce((sum, it) => sum + Number(it.qty_kirim || it.qty || 0), 0);
 
+    const soCust = (so.nama_customer || so.customer_nama || '').toLowerCase();
     const matchedSpk = spkList.find(
       (s) =>
         String(s.so_id) === String(so.id) ||
         (s.customer_nama &&
-          so.nama_customer &&
-          s.customer_nama.toLowerCase() === so.nama_customer.toLowerCase() &&
+          soCust &&
+          s.customer_nama.toLowerCase() === soCust &&
           s.nama_box &&
           so.items?.[0]?.nama_barang &&
           s.nama_box.toLowerCase() === so.items[0].nama_barang.toLowerCase())
