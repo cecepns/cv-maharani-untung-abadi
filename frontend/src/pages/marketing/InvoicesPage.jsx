@@ -122,7 +122,16 @@ export default function InvoicesPage() {
     const matchedSj = suratJalanList.find((sj) => String(sj.so_id) === String(so.id));
     const sjQty = (matchedSj?.items || []).reduce((sum, it) => sum + Number(it.qty_kirim || it.qty || 0), 0);
 
-    const matchedSpk = spkList.find((s) => String(s.so_id) === String(so.id));
+    const matchedSpk = spkList.find(
+      (s) =>
+        String(s.so_id) === String(so.id) ||
+        (s.customer_nama &&
+          so.nama_customer &&
+          s.customer_nama.toLowerCase() === so.nama_customer.toLowerCase() &&
+          s.nama_box &&
+          so.items?.[0]?.nama_barang &&
+          s.nama_box.toLowerCase() === so.items[0].nama_barang.toLowerCase())
+    );
     const ikatQty = matchedSpk
       ? ikatList
           .filter((ik) => String(ik.spk_id) === String(matchedSpk.id))
@@ -142,6 +151,21 @@ export default function InvoicesPage() {
     const total = Number(so.total_nilai || sub + p);
     return { sub, p, total, qty: Number(so.items?.[0]?.qty || 0) };
   };
+
+  useEffect(() => {
+    if (isModalOpen && !isEditing && formData.so_id && salesOrders.length > 0) {
+      const so = salesOrders.find((s) => String(s.id) === String(formData.so_id));
+      if (so) {
+        const { sub, p, total } = getActualBillingForSO(so);
+        setFormData((prev) => ({
+          ...prev,
+          subtotal: sub,
+          ppn: p,
+          total_tagihan: total,
+        }));
+      }
+    }
+  }, [suratJalanList, spkList, ikatList, isModalOpen, isEditing]);
 
   const handleSOSelect = (soId) => {
     const so = salesOrders.find((s) => s.id === parseInt(soId, 10));
