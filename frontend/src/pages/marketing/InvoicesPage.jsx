@@ -79,6 +79,15 @@ export default function InvoicesPage() {
 
   useEffect(() => {
     fetchDropdowns();
+    Promise.all([
+      request.get(API_ENDPOINTS.MARKETING.SURAT_JALAN, { page: 1, limit: 100 }).catch(() => null),
+      request.get(API_ENDPOINTS.PRODUKSI.SPK, { page: 1, limit: 100 }).catch(() => null),
+      request.get(API_ENDPOINTS.PRODUKSI.IKAT, { page: 1, limit: 100 }).catch(() => null),
+    ]).then(([sjRes, spkRes, ikatRes]) => {
+      if (sjRes?.success) setSuratJalanList(sjRes.data || []);
+      if (spkRes?.success) setSpkList(spkRes.data || []);
+      if (ikatRes?.success) setIkatList(ikatRes.data || []);
+    });
   }, []);
 
   useEffect(() => {
@@ -88,19 +97,46 @@ export default function InvoicesPage() {
   const handleOpenCreate = () => {
     setIsEditing(false);
     setEditingId(null);
-    const firstSO = salesOrders.length ? salesOrders[0] : null;
-    const sub = firstSO ? Number(firstSO.subtotal || 0) : 10000000;
-    const p = firstSO ? Number(firstSO.ppn || 0) : 1100000;
-    const total = firstSO ? Number(firstSO.total_nilai || (sub + p)) : (sub + p);
-    setFormData({
-      so_id: firstSO ? firstSO.id : '',
-      customer_id: firstSO ? firstSO.customer_id : '',
-      tanggal_invoice: new Date().toISOString().split('T')[0],
-      jatuh_tempo: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
-      subtotal: sub,
-      ppn: p,
-      total_tagihan: total,
-    });
+    if (suratJalanList.length > 0) {
+      const sj = suratJalanList[0];
+      const so = salesOrders.find((s) => String(s.id) === String(sj.so_id));
+      const sjQty = (sj.items || []).reduce((sum, it) => sum + Number(it.qty_kirim || it.qty || 0), 0);
+      const soQty = Number(so?.items?.[0]?.qty || so?.qty_order || 0);
+      const harga =
+        Number(so?.items?.[0]?.harga_satuan || 0) ||
+        (soQty > 0 ? Math.round(Number(so?.subtotal || so?.total_nilai || 0) / soQty) : 0);
+      const qty = sjQty > 0 ? sjQty : soQty;
+      const sub = qty * harga;
+      const p = Number(so?.ppn || 0) > 0 ? Math.round(sub * 0.11) : 0;
+      setFormData({
+        sj_id: `sj_${sj.id}`,
+        so_id: sj.so_id,
+        customer_id: sj.customer_id || so?.customer_id,
+        tanggal_invoice: new Date().toISOString().split('T')[0],
+        jatuh_tempo: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+        qty_ditagih: qty,
+        harga_satuan_ditagih: harga,
+        subtotal: sub,
+        ppn: p,
+        total_tagihan: sub + p,
+      });
+    } else {
+      const firstSO = salesOrders.length ? salesOrders[0] : null;
+      const billing = firstSO ? getActualBillingForSO(firstSO) : { sub: 0, p: 0, total: 0, qty: 0 };
+      const harga = billing.qty > 0 ? Math.round(billing.sub / billing.qty) : 0;
+      setFormData({
+        sj_id: '',
+        so_id: firstSO ? firstSO.id : '',
+        customer_id: firstSO ? firstSO.customer_id : '',
+        tanggal_invoice: new Date().toISOString().split('T')[0],
+        jatuh_tempo: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+        qty_ditagih: billing.qty,
+        harga_satuan_ditagih: harga,
+        subtotal: billing.sub,
+        ppn: billing.p,
+        total_tagihan: billing.total,
+      });
+    }
     setIsModalOpen(true);
   };
 
@@ -404,19 +440,69 @@ export default function InvoicesPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Pilih Sales Order (SO) <span className="text-rose-500">*</span>
+              Pilih Surat Jalan (DO) / Sales Order (SO) <span className="text-rose-500">*</span>
             </label>
             <SearchableSelect
-              value={formData.so_id}
-              onChange={(val) => handleSOSelect(val)}
-              options={salesOrders.map((so) => {
-                const { total, qty } = getActualBillingForSO(so);
-                return {
-                  value: so.id,
-                  label: `${so.nomor_so} - ${so.nama_customer || so.customer_nama || 'Customer'} (${qty > 0 ? `${qty.toLocaleString('id-ID')} Pcs • ` : ''}Rp ${total.toLocaleString('id-ID')})`,
-                };
-              })}
-              placeholder="Cari & pilih nomor Sales Order..."
+              value={formData.sj_id || (formData.so_id ? `so_${formData.so_id}` : '')}
+              onChange={(val) => {
+                if (String(val).startsWith('sj_')) {
+                  const sjId = String(val).replace('sj_', '');
+                  const sj = suratJalanList.find((x) => String(x.id) === sjId);
+                  if (sj) {
+                    const so = salesOrders.find((s) => String(s.id) === String(sj.so_id));
+                    const sjQty = (sj.items || []).reduce((sum, it) => sum + Number(it.qty_kirim || it.qty || 0), 0);
+                    const soQty = Number(so?.items?.[0]?.qty || so?.qty_order || 0);
+                    const harga =
+                      Number(so?.items?.[0]?.harga_satuan || 0) ||
+                      (soQty > 0 ? Math.round(Number(so?.subtotal || so?.total_nilai || 0) / soQty) : 0);
+                    const qty = sjQty > 0 ? sjQty : soQty;
+                    const sub = qty * harga;
+                    const hasPpn = Number(so?.ppn || 0) > 0;
+                    const p = hasPpn ? Math.round(sub * 0.11) : 0;
+                    setFormData({
+                      ...formData,
+                      sj_id: val,
+                      so_id: sj.so_id,
+                      customer_id: sj.customer_id || so?.customer_id,
+                      qty_ditagih: qty,
+                      harga_satuan_ditagih: harga,
+                      subtotal: sub,
+                      ppn: p,
+                      total_tagihan: sub + p,
+                    });
+                  }
+                } else {
+                  const soId = String(val).replace('so_', '');
+                  setFormData((prev) => ({ ...prev, sj_id: '' }));
+                  handleSOSelect(soId);
+                }
+              }}
+              options={[
+                ...suratJalanList.map((sj) => {
+                  const so = salesOrders.find((s) => String(s.id) === String(sj.so_id));
+                  const sjQty = (sj.items || []).reduce((sum, it) => sum + Number(it.qty_kirim || it.qty || 0), 0);
+                  const soQty = Number(so?.items?.[0]?.qty || so?.qty_order || 0);
+                  const harga =
+                    Number(so?.items?.[0]?.harga_satuan || 0) ||
+                    (soQty > 0 ? Math.round(Number(so?.subtotal || so?.total_nilai || 0) / soQty) : 0);
+                  const qty = sjQty > 0 ? sjQty : soQty;
+                  const sub = qty * harga;
+                  const hasPpn = Number(so?.ppn || 0) > 0;
+                  const total = sub + (hasPpn ? Math.round(sub * 0.11) : 0);
+                  return {
+                    value: `sj_${sj.id}`,
+                    label: `${sj.nomor_sj} - ${sj.customer_nama || sj.nama_customer || so?.customer_nama || 'Customer'} (${qty.toLocaleString('id-ID')} Pcs • Rp ${total.toLocaleString('id-ID')})`,
+                  };
+                }),
+                ...salesOrders.map((so) => {
+                  const { total, qty } = getActualBillingForSO(so);
+                  return {
+                    value: `so_${so.id}`,
+                    label: `${so.nomor_so} - ${so.nama_customer || so.customer_nama || 'Customer'} (${qty > 0 ? `${qty.toLocaleString('id-ID')} Pcs • ` : ''}Rp ${total.toLocaleString('id-ID')})`,
+                  };
+                }),
+              ]}
+              placeholder="Cari & pilih Surat Jalan (DO) atau Sales Order..."
             />
           </div>
 
