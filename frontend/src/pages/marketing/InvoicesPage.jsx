@@ -144,7 +144,7 @@ export default function InvoicesPage() {
           .reduce((sum, ik) => sum + Number(ik.total_barang_jadi || ik.total_pcs || 0), 0)
       : 0;
 
-    const actualQty = ikatQty > 0 ? ikatQty : sjQty;
+    const actualQty = sjQty > 0 ? sjQty : ikatQty;
     const soQty = Number(so.items?.[0]?.qty || so.qty_order || 0);
     const hargaSatuan =
       Number(so.items?.[0]?.harga_satuan || 0) ||
