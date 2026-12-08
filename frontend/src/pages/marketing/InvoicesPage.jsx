@@ -119,19 +119,22 @@ export default function InvoicesPage() {
 
   const getActualBillingForSO = (so) => {
     if (!so) return { sub: 0, p: 0, total: 0, qty: 0 };
-    const matchedSj = suratJalanList.find((sj) => String(sj.so_id) === String(so.id));
+    const matchedSj = suratJalanList.find(
+      (sj) => String(sj.so_id) === String(so.id) || (sj.nomor_so && so.nomor_so && sj.nomor_so === so.nomor_so)
+    );
     const sjQty = (matchedSj?.items || []).reduce((sum, it) => sum + Number(it.qty_kirim || it.qty || 0), 0);
 
-    const soCust = (so.nama_customer || so.customer_nama || '').toLowerCase();
+    const soCust = (so.nama_customer || so.customer_nama || '').trim().toLowerCase();
+    const soBox = (so.items?.[0]?.nama_barang || so.nama_box || '').trim().toLowerCase();
     const matchedSpk = spkList.find(
       (s) =>
         String(s.so_id) === String(so.id) ||
         (s.customer_nama &&
           soCust &&
-          s.customer_nama.toLowerCase() === soCust &&
+          (s.customer_nama.toLowerCase().includes(soCust) || soCust.includes(s.customer_nama.toLowerCase())) &&
           s.nama_box &&
-          so.items?.[0]?.nama_barang &&
-          s.nama_box.toLowerCase() === so.items[0].nama_barang.toLowerCase())
+          soBox &&
+          (s.nama_box.toLowerCase().includes(soBox) || soBox.includes(s.nama_box.toLowerCase())))
     );
     const ikatQty = matchedSpk
       ? ikatList
@@ -139,8 +142,11 @@ export default function InvoicesPage() {
           .reduce((sum, ik) => sum + Number(ik.total_barang_jadi || ik.total_pcs || 0), 0)
       : 0;
 
-    const actualQty = sjQty > 0 ? sjQty : ikatQty;
-    const hargaSatuan = Number(so.items?.[0]?.harga_satuan || 0);
+    const actualQty = ikatQty > 0 ? ikatQty : sjQty;
+    const soQty = Number(so.items?.[0]?.qty || so.qty_order || 0);
+    const hargaSatuan =
+      Number(so.items?.[0]?.harga_satuan || 0) ||
+      (soQty > 0 ? Number(so.subtotal || so.total_nilai || 0) / soQty : 0);
     if (actualQty > 0 && hargaSatuan > 0) {
       const sub = actualQty * hargaSatuan;
       const hasPpn = Number(so.ppn || 0) > 0;
