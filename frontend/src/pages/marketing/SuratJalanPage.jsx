@@ -35,6 +35,8 @@ export default function SuratJalanPage() {
     no_kendaraan: 'B 9123 MUA',
     nama_supir: 'Ahmad Kosasih',
     catatan: '',
+    qty_kirim: '',
+    harga_satuan: '',
   });
   const [formLoading, setFormLoading] = useState(false);
 
@@ -91,12 +93,19 @@ export default function SuratJalanPage() {
   const handleOpenCreate = () => {
     setIsEditing(false);
     setEditingId(null);
+    const firstSo = salesOrders.length ? salesOrders[0] : null;
+    const soQty = Number(firstSo?.items?.[0]?.qty || firstSo?.qty_order || 0);
+    const soHarga =
+      Number(firstSo?.items?.[0]?.harga_satuan || 0) ||
+      (soQty > 0 ? Math.round(Number(firstSo?.subtotal || firstSo?.total_nilai || 0) / soQty) : 0);
     setFormData({
-      so_id: salesOrders.length ? salesOrders[0].id : '',
+      so_id: firstSo ? firstSo.id : '',
       tanggal_kirim: new Date().toISOString().split('T')[0],
       no_kendaraan: 'B 9123 MUA',
       nama_supir: 'Ahmad Kosasih',
       catatan: 'Pengiriman kardus gelombang lengkap dengan strapping',
+      qty_kirim: soQty || '',
+      harga_satuan: soHarga || '',
     });
     setIsModalOpen(true);
   };
@@ -104,12 +113,20 @@ export default function SuratJalanPage() {
   const handleOpenEdit = (sj) => {
     setIsEditing(true);
     setEditingId(sj.id);
+    const sjQty = (sj.items || []).reduce((sum, it) => sum + Number(it.qty_kirim || it.qty || 0), 0);
+    const so = salesOrders.find((o) => String(o.id) === String(sj.so_id));
+    const soQty = Number(so?.items?.[0]?.qty || so?.qty_order || 0);
+    const soHarga =
+      Number(so?.items?.[0]?.harga_satuan || 0) ||
+      (soQty > 0 ? Math.round(Number(so?.subtotal || so?.total_nilai || 0) / soQty) : 0);
     setFormData({
       so_id: sj.so_id,
       tanggal_kirim: sj.tanggal_kirim,
       no_kendaraan: sj.no_kendaraan || '',
       nama_supir: sj.nama_supir || '',
       catatan: sj.catatan || '',
+      qty_kirim: sjQty || soQty || '',
+      harga_satuan: soHarga || '',
     });
     setIsModalOpen(true);
   };
@@ -123,11 +140,27 @@ export default function SuratJalanPage() {
 
     try {
       setFormLoading(true);
+      const so = salesOrders.find((o) => String(o.id) === String(formData.so_id));
+      const qtyNum = Number(formData.qty_kirim) || 0;
+      const payload = {
+        ...formData,
+        ...(qtyNum > 0
+          ? {
+              items: [
+                {
+                  product_id: so?.items?.[0]?.product_id || null,
+                  qty_kirim: qtyNum,
+                  keterangan: 'Pengiriman sesuai Surat Jalan',
+                },
+              ],
+            }
+          : {}),
+      };
       if (isEditing) {
-        await request.put(API_ENDPOINTS.MARKETING.SURAT_JALAN_DETAIL(editingId), formData);
+        await request.put(API_ENDPOINTS.MARKETING.SURAT_JALAN_DETAIL(editingId), payload);
         toast.success('Surat Jalan berhasil diperbarui!');
       } else {
-        const res = await request.post(API_ENDPOINTS.MARKETING.SURAT_JALAN, formData);
+        const res = await request.post(API_ENDPOINTS.MARKETING.SURAT_JALAN, payload);
         toast.success('Surat Jalan berhasil diterbitkan!');
         if (res.data) {
           setPrintData(res.data);
@@ -344,7 +377,19 @@ export default function SuratJalanPage() {
             </label>
             <SearchableSelect
               value={formData.so_id}
-              onChange={(val) => setFormData({ ...formData, so_id: val })}
+              onChange={(val) => {
+                const so = salesOrders.find((o) => String(o.id) === String(val));
+                const soQty = Number(so?.items?.[0]?.qty || so?.qty_order || 0);
+                const soHarga =
+                  Number(so?.items?.[0]?.harga_satuan || 0) ||
+                  (soQty > 0 ? Math.round(Number(so?.subtotal || so?.total_nilai || 0) / soQty) : 0);
+                setFormData({
+                  ...formData,
+                  so_id: val,
+                  qty_kirim: soQty || '',
+                  harga_satuan: soHarga || '',
+                });
+              }}
               options={salesOrders.map((so) => {
                 const matchedSpk = spkList.find((s) => String(s.so_id) === String(so.id));
                 const matchedIkat = matchedSpk
@@ -385,6 +430,35 @@ export default function SuratJalanPage() {
                 onChange={(e) => setFormData({ ...formData, no_kendaraan: e.target.value })}
                 placeholder="B 9123 MUA"
                 className="w-full px-3 py-2 text-sm bg-white border border-slate-200 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Qty Kirim (Pcs) — Bisa Ketik Manual
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={formData.qty_kirim}
+                onChange={(e) => setFormData({ ...formData, qty_kirim: e.target.value })}
+                placeholder="Contoh: 2001"
+                className="w-full px-3 py-2 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Harga Satuan (Rp / Pcs)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={formData.harga_satuan}
+                onChange={(e) => setFormData({ ...formData, harga_satuan: e.target.value })}
+                placeholder="Contoh: 2000"
+                className="w-full px-3 py-2 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl"
               />
             </div>
           </div>
