@@ -34,6 +34,8 @@ export default function InvoicesPage() {
     so_id: '',
     tanggal_invoice: new Date().toISOString().split('T')[0],
     jatuh_tempo: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+    qty_ditagih: 0,
+    harga_satuan_ditagih: 0,
     subtotal: 0,
     ppn: 0,
     total_tagihan: 0,
@@ -163,9 +165,12 @@ export default function InvoicesPage() {
     if (isModalOpen && !isEditing && formData.so_id && salesOrders.length > 0) {
       const so = salesOrders.find((s) => String(s.id) === String(formData.so_id));
       if (so) {
-        const { sub, p, total } = getActualBillingForSO(so);
+        const { sub, p, total, qty } = getActualBillingForSO(so);
+        const harga = qty > 0 ? Math.round(sub / qty) : 0;
         setFormData((prev) => ({
           ...prev,
+          qty_ditagih: qty,
+          harga_satuan_ditagih: harga,
           subtotal: sub,
           ppn: p,
           total_tagihan: total,
@@ -177,11 +182,14 @@ export default function InvoicesPage() {
   const handleSOSelect = (soId) => {
     const so = salesOrders.find((s) => s.id === parseInt(soId, 10));
     if (so) {
-      const { sub, p, total } = getActualBillingForSO(so);
+      const { sub, p, total, qty } = getActualBillingForSO(so);
+      const harga = qty > 0 ? Math.round(sub / qty) : 0;
       setFormData({
         ...formData,
         so_id: so.id,
         customer_id: so.customer_id,
+        qty_ditagih: qty,
+        harga_satuan_ditagih: harga,
         subtotal: sub,
         ppn: p,
         total_tagihan: total,
@@ -425,6 +433,61 @@ export default function InvoicesPage() {
               <DatePickerInput
                 value={formData.jatuh_tempo}
                 onChange={(val) => setFormData({ ...formData, jatuh_tempo: val })}
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Qty Ditagih (Pcs) — Bisa Diedit
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={formData.qty_ditagih}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const qty = Number(raw) || 0;
+                  const harga = Number(formData.harga_satuan_ditagih) || 0;
+                  const sub = qty * harga;
+                  const hasPpn = Number(formData.ppn || 0) > 0;
+                  const p = hasPpn ? Math.round(sub * 0.11) : 0;
+                  setFormData({
+                    ...formData,
+                    qty_ditagih: raw,
+                    subtotal: sub,
+                    ppn: p,
+                    total_tagihan: sub + p,
+                  });
+                }}
+                className="w-full px-3 py-2 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Harga Satuan (Rp / Pcs)
+              </label>
+              <input
+                type="number"
+                min="0"
+                value={formData.harga_satuan_ditagih}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  const harga = Number(raw) || 0;
+                  const qty = Number(formData.qty_ditagih) || 0;
+                  const sub = qty * harga;
+                  const hasPpn = Number(formData.ppn || 0) > 0;
+                  const p = hasPpn ? Math.round(sub * 0.11) : 0;
+                  setFormData({
+                    ...formData,
+                    harga_satuan_ditagih: raw,
+                    subtotal: sub,
+                    ppn: p,
+                    total_tagihan: sub + p,
+                  });
+                }}
+                className="w-full px-3 py-2 text-sm font-bold text-slate-900 bg-white border border-slate-200 rounded-xl"
               />
             </div>
           </div>
