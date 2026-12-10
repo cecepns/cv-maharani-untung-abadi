@@ -593,18 +593,27 @@ export default function BahanSheetPage() {
                     onChange={(val) => {
                       const prod = products.find((p) => String(p.id) === String(val));
                       if (prod) {
-                        const pSheet = Number(prod.panjang_sheet || prod.panjang || 1000);
-                        const lSheet = Number(prod.lebar_sheet || prod.lebar || 1200);
+                        const pBox = Number(prod.panjang_mm || prod.panjang || 0);
+                        const lBox = Number(prod.lebar_mm || prod.lebar || 0);
+                        const tBox = Number(prod.tinggi_mm || prod.tinggi || 0);
+                        const flute = prod.tipe_flute || formData.flute || 'B/F';
+                        let pExtra = 43;
+                        let lExtra = 12;
+                        if (flute.includes('C/F') || flute.includes('CF')) { pExtra = 47; lExtra = 13; }
+                        else if (flute.includes('B/C') || flute.includes('BC')) { pExtra = 63; lExtra = 24; }
+                        else if (flute.includes('E/F') || flute.includes('EF')) { pExtra = 39; lExtra = 9; }
+                        const pSheet = Number(prod.panjang_sheet) || (pBox && lBox ? (pBox + lBox) * 2 + pExtra : 1000);
+                        const lSheet = Number(prod.lebar_sheet) || (lBox && tBox ? lBox + tBox + lExtra : 1200);
                         setFormData((prev) => ({
                           ...prev,
-                          nama_sheet: `KARTON SHEET ${prod.nama_barang || prod.nama_box || ''} (${lSheet}x${pSheet})`.trim(),
-                          flute: prod.tipe_flute || prev.flute,
+                          nama_sheet: `KARTON SHEET ${prod.nama_barang || prod.nama_box || ''} (${pSheet}x${lSheet})`.trim(),
+                          flute,
                           substansi: prod.substansi || prev.substansi,
                           panjang_mm: pSheet,
                           lebar_mm: lSheet,
                           stok_lembar: 0,
                         }));
-                        toast.success(`Ukuran sheet ${lSheet}×${pSheet} mm dari "${prod.nama_barang}" dimuat!`);
+                        toast.success(`Ukuran sheet ${pSheet}×${lSheet} mm dari "${prod.nama_barang}" dimuat!`);
                       }
                     }}
                     options={products.map((p) => ({

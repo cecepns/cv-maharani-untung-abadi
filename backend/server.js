@@ -1130,10 +1130,17 @@ app.post('/api/marketing/surat-jalan', async (req, res) => {
 
     if (items && items.length > 0) {
       for (const it of items) {
+        const qtyKirim = Number(it.qty_kirim || it.qty || 0);
         await connection.query(
           `INSERT INTO surat_jalan_items (sj_id, product_id, qty_kirim, keterangan) VALUES (?, ?, ?, ?)`,
-          [sjId, it.product_id, it.qty_kirim || it.qty, it.keterangan || 'Siap kirim pabrik']
+          [sjId, it.product_id, qtyKirim, it.keterangan || 'Siap kirim pabrik']
         );
+        if (it.product_id && qtyKirim > 0) {
+          await connection.query(
+            'UPDATE products SET stok_qty = GREATEST(0, COALESCE(stok_qty, 0) - ?) WHERE id = ?',
+            [qtyKirim, it.product_id]
+          );
+        }
       }
     } else {
       // Auto populate items from Sales Order, prioritaskan hasil akhir Ikat & Packing jika sudah selesai
@@ -1151,11 +1158,17 @@ app.post('/api/marketing/surat-jalan', async (req, res) => {
         [so_id]
       );
       for (const it of soItems) {
-        const qtyKirim = totalHasilIkat > 0 && soItems.length === 1 ? totalHasilIkat : it.qty;
+        const qtyKirim = totalHasilIkat > 0 && soItems.length === 1 ? totalHasilIkat : Number(it.qty || 0);
         await connection.query(
           `INSERT INTO surat_jalan_items (sj_id, product_id, qty_kirim, keterangan) VALUES (?, ?, ?, ?)`,
           [sjId, it.product_id, qtyKirim, 'Packing ikat rapih standar pabrik']
         );
+        if (it.product_id && qtyKirim > 0) {
+          await connection.query(
+            'UPDATE products SET stok_qty = GREATEST(0, COALESCE(stok_qty, 0) - ?) WHERE id = ?',
+            [qtyKirim, it.product_id]
+          );
+        }
       }
     }
 
