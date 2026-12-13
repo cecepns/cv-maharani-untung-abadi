@@ -86,20 +86,47 @@ export default function CetakPage() {
     fetchCetak();
   }, [page, limit, search]);
 
+  const getQtyFromLPB = (spk) => {
+    if (!spk) return 3000;
+    let qtyMasuk = Number(spk.qty_target || 0);
+    if (spk.nama_box) {
+      const keyword = spk.nama_box.toLowerCase();
+      const matchingPo = poList.find((po) =>
+        (po.items || []).some((it) => (it.item_name || '').toLowerCase().includes(keyword))
+      );
+      const matchingLpb = matchingPo
+        ? lpbList.find((l) => String(l.po_id) === String(matchingPo.id))
+        : null;
+      if (matchingLpb) {
+        let lpbItems = [];
+        try {
+          const raw = localStorage.getItem(`lpb_items_${matchingLpb.id}`);
+          if (raw) lpbItems = JSON.parse(raw);
+        } catch {}
+        if (lpbItems.length === 0 && Array.isArray(matchingLpb.items)) {
+          lpbItems = matchingLpb.items;
+        }
+        const totalLpb = lpbItems.reduce((sum, it) => sum + Number(it.qty_terima ?? it.qty ?? 0), 0);
+        if (totalLpb > 0) qtyMasuk = totalLpb;
+      }
+    }
+    return qtyMasuk;
+  };
+
   const handleOpenCreate = () => {
     setIsEditing(false);
     setEditingId(null);
     const spk = spkList.length ? spkList[0] : null;
-    const target = spk ? spk.qty_target : 3000;
+    const qtyMasuk = getQtyFromLPB(spk);
     setFormData({
       spk_id: spk ? spk.id : '',
       tanggal_proses: new Date().toISOString().split('T')[0],
       mesin_cetak: 'Flexo 2 Warna Line 1',
       operator_nama: 'Agus Salim',
       warna_tinta: spk ? spk.desain_cetak : 'Hitam & Merah Cabai',
-      qty_masuk: target + 50,
-      qty_bagus: target,
-      qty_reject: 50,
+      qty_masuk: qtyMasuk,
+      qty_bagus: qtyMasuk,
+      qty_reject: 0,
       catatan: 'Cetak tajam, tinta kering merata',
     });
     setIsModalOpen(true);
