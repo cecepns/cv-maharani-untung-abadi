@@ -16,6 +16,7 @@ import DatePickerInput from '../../components/common/DatePickerInput';
 export default function FinishingPage() {
   const [finishingList, setFinishingList] = useState([]);
   const [spkList, setSpkList] = useState([]);
+  const [cetakList, setCetakList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -71,26 +72,41 @@ export default function FinishingPage() {
 
   useEffect(() => {
     fetchSPK();
+    request
+      .get(API_ENDPOINTS.PRODUKSI.CETAK, { page: 1, limit: 100 })
+      .then((res) => {
+        if (res?.success) setCetakList(res.data || []);
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
     fetchFinishing();
   }, [page, limit, search]);
 
+  const getQtyFromCetak = (spk) => {
+    if (!spk) return 3000;
+    const matchedCetak = cetakList.find((c) => String(c.spk_id) === String(spk.id));
+    if (matchedCetak && Number(matchedCetak.qty_bagus) > 0) {
+      return Number(matchedCetak.qty_bagus);
+    }
+    return Number(spk.qty_target || 3000);
+  };
+
   const handleOpenCreate = () => {
     setIsEditing(false);
     setEditingId(null);
     const spk = spkList.length ? spkList[0] : null;
-    const target = spk ? spk.qty_target : 3000;
+    const qtyMasuk = getQtyFromCetak(spk);
     setFormData({
       spk_id: spk ? spk.id : '',
       tanggal_proses: new Date().toISOString().split('T')[0],
       jenis_finishing: 'Stitching Kawat',
       operator_nama: 'Ujang Koswara',
       mesin: 'Stitching 2 Kepala',
-      qty_masuk: target,
-      qty_bagus: target - 20,
-      qty_reject: 20,
+      qty_masuk: qtyMasuk,
+      qty_bagus: qtyMasuk,
+      qty_reject: 0,
       catatan: 'Kawat stitch kencang, lipatan rapih',
     });
     setIsModalOpen(true);
@@ -288,7 +304,16 @@ export default function FinishingPage() {
                 label: `${s.nomor_spk} - ${s.nama_box} (${s.customer_nama})`,
               }))}
               value={formData.spk_id}
-              onChange={(val) => setFormData({ ...formData, spk_id: val })}
+              onChange={(val) => {
+                const spk = spkList.find((s) => String(s.id) === String(val));
+                const qtyMasuk = getQtyFromCetak(spk);
+                setFormData({
+                  ...formData,
+                  spk_id: val,
+                  qty_masuk: qtyMasuk,
+                  qty_bagus: Math.max(0, qtyMasuk - Number(formData.qty_reject || 0)),
+                });
+              }}
               placeholder="-- Cari SPK Produksi --"
             />
           </div>
