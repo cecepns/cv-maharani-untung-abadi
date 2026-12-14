@@ -16,6 +16,8 @@ import DatePickerInput from '../../components/common/DatePickerInput';
 export default function IkatPage() {
   const [ikatList, setIkatList] = useState([]);
   const [spkList, setSpkList] = useState([]);
+  const [finishingList, setFinishingList] = useState([]);
+  const [cetakList, setCetakList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -69,17 +71,37 @@ export default function IkatPage() {
 
   useEffect(() => {
     fetchSPK();
+    Promise.all([
+      request.get(API_ENDPOINTS.PRODUKSI.FINISHING, { page: 1, limit: 100 }).catch(() => null),
+      request.get(API_ENDPOINTS.PRODUKSI.CETAK, { page: 1, limit: 100 }).catch(() => null),
+    ]).then(([finRes, cetRes]) => {
+      if (finRes?.success) setFinishingList(finRes.data || []);
+      if (cetRes?.success) setCetakList(cetRes.data || []);
+    });
   }, []);
 
   useEffect(() => {
     fetchIkat();
   }, [page, limit, search]);
 
+  const getQtyFromPrevStage = (spk) => {
+    if (!spk) return 3000;
+    const matchedFin = finishingList.find((f) => String(f.spk_id) === String(spk.id));
+    if (matchedFin && Number(matchedFin.qty_bagus) > 0) {
+      return Number(matchedFin.qty_bagus);
+    }
+    const matchedCetak = cetakList.find((c) => String(c.spk_id) === String(spk.id));
+    if (matchedCetak && Number(matchedCetak.qty_bagus) > 0) {
+      return Number(matchedCetak.qty_bagus);
+    }
+    return Number(spk.qty_target || 3000);
+  };
+
   const handleOpenCreate = () => {
     setIsEditing(false);
     setEditingId(null);
     const spk = spkList.length ? spkList[0] : null;
-    const target = spk ? spk.qty_target : 3000;
+    const target = getQtyFromPrevStage(spk);
     const isi = 25;
     const jmlIkat = Math.floor(target / isi);
     const sisa = target % isi;
@@ -294,7 +316,18 @@ export default function IkatPage() {
                 label: `${s.nomor_spk} - ${s.nama_box} (${s.customer_nama})`,
               }))}
               value={formData.spk_id}
-              onChange={(val) => setFormData({ ...formData, spk_id: val })}
+              onChange={(val) => {
+                const spk = spkList.find((s) => String(s.id) === String(val));
+                const total = getQtyFromPrevStage(spk);
+                const isi = Math.max(1, Number(formData.isi_per_ikat) || 25);
+                setFormData({
+                  ...formData,
+                  spk_id: val,
+                  total_barang_jadi: total,
+                  jumlah_ikat: Math.floor(total / isi),
+                  sisa_pcs: total % isi,
+                });
+              }}
               placeholder="-- Cari SPK Produksi --"
             />
           </div>
