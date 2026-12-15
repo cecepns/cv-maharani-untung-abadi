@@ -2554,6 +2554,16 @@ app.post('/api/produksi/spk', async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Cetak', 'Berjalan')`,
       [noSPK, customer_nama || 'Umum', nama_box, ukuran_box || 'Standard', sheet_id || null, qty_target || 1000, tanggal_mulai || new Date().toISOString().split('T')[0], target_selesai || new Date().toISOString().split('T')[0], desain_cetak || 'Flexo 1 Warna', pisau_pond || 'Standard']
     );
+
+    // Kurangi stok lembaran sheet di gudang saat SPK diterbitkan untuk produksi
+    const qtyUsed = Number(qty_target) || 0;
+    if (sheet_id && qtyUsed > 0) {
+      await db.query(
+        'UPDATE bahan_baku_sheet SET stok_lembar = GREATEST(0, COALESCE(stok_lembar, 0) - ?) WHERE id = ?',
+        [qtyUsed, sheet_id]
+      );
+    }
+
     res.json({ success: true, message: `SPK ${noSPK} berhasil diterbitkan`, data: { id: result.insertId, nomor_spk: noSPK } });
   } catch (err) {
     res.status(500).json({ success: false, message: 'Database error: ' + err.message, error: err.code });

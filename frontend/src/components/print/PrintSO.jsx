@@ -10,11 +10,14 @@ export default function PrintSO({ data, onClose }) {
     window.print();
   };
 
-  const qty = Number(data.qty_order || data.qty || 0);
-  const hargaSatuan = Number(data.harga_satuan || 0);
+  const firstItem = data.items?.[0] || {};
+  const qty = Number(firstItem.qty || data.qty_order || data.qty || 0);
+  const hargaSatuan = Number(firstItem.harga_satuan || data.harga_satuan || 0);
   const subtotal = Number(data.subtotal || qty * hargaSatuan);
   const ppn = Number(data.ppn || 0);
   const totalNilai = Number(data.total_nilai || subtotal + ppn);
+  const tglOrder = data.tanggal_so || data.tanggal_order;
+  const namaBarang = firstItem.nama_barang || data.nama_box || data.nama_barang || 'Karton Box';
 
   return (
     <PrintModalWrapper onClose={onClose} isOpen={!!data} maxWidth="max-w-4xl">
@@ -47,7 +50,7 @@ export default function PrintSO({ data, onClose }) {
         <KopSuratMaharani
           documentTitle="KONTRAK / KONFIRMASI ORDER (SO)"
           documentNumber={data.nomor_so}
-          documentDate={data.tanggal_order ? String(data.tanggal_order).split('T')[0] : '-'}
+          documentDate={tglOrder ? String(tglOrder).split('T')[0] : '-'}
         />
 
         {/* Info Customer */}
@@ -65,7 +68,7 @@ export default function PrintSO({ data, onClose }) {
             <div>
               <span className="text-slate-500">Tanggal Order:</span>{' '}
               <span className="font-semibold text-slate-800">
-                {data.tanggal_order ? String(data.tanggal_order).split('T')[0] : '-'}
+                {tglOrder ? String(tglOrder).split('T')[0] : '-'}
               </span>
             </div>
             <div>
@@ -91,7 +94,7 @@ export default function PrintSO({ data, onClose }) {
               <tr>
                 <td className="p-3 text-center border-r border-slate-300">1</td>
                 <td className="p-3 border-r border-slate-300 space-y-0.5">
-                  <div className="font-bold text-slate-900 text-sm">{data.nama_box || data.nama_barang || 'Karton Box'}</div>
+                  <div className="font-bold text-slate-900 text-sm">{namaBarang}</div>
                   {(data.panjang || data.lebar || data.tinggi) && (
                     <div className="text-[11px] text-slate-600">
                       Ukuran: {data.panjang || 0} × {data.lebar || 0} × {data.tinggi || 0} mm
