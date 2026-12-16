@@ -377,29 +377,36 @@ export default function PurchaseOrdersPage() {
                       setSelectedSoId(val);
                       const so = salesOrders.find((o) => String(o.id) === String(val));
                       if (so) {
-                        const qty = Number(so.qty_order || so.qty || 1000);
+                        const firstItem = so.items?.[0] || {};
+                        const qty = Number(firstItem.qty || so.qty_order || so.qty || 1000);
+                        const namaBox = firstItem.nama_barang || so.nama_box || so.nama_barang || '';
                         const matchedSheet = sheets.find(
                           (sh) =>
                             (so.sheet_id && String(sh.id) === String(so.sheet_id)) ||
-                            (so.nama_box && sh.nama_sheet?.toLowerCase().includes(so.nama_box.toLowerCase()))
+                            (namaBox && sh.nama_sheet?.toLowerCase().includes(namaBox.toLowerCase()))
                         );
                         const harga = matchedSheet
                           ? Number(matchedSheet.harga_per_lembar || 0)
-                          : Number(so.hpp_modal_sheet || so.harga_beli_sheet || so.harga_satuan || 0);
+                          : Number(so.hpp_modal_sheet || so.harga_beli_sheet || 0);
                         const itemName = matchedSheet
                           ? `${matchedSheet.nama_sheet} (${matchedSheet.panjang_mm}x${matchedSheet.lebar_mm} mm)`
-                          : `Sheet ${so.nama_box || so.nama_barang || ''} (${so.ukuran_sheet || `${so.panjang_sheet || ''}x${so.lebar_sheet || ''}`})`;
+                          : `Sheet ${namaBox}`.trim();
                         setFormData((prev) => ({
                           ...prev,
-                          items: [{ item_name: itemName.trim(), qty, harga_satuan: harga }],
+                          items: [{ item_name: itemName, qty, harga_satuan: harga }],
                         }));
                         toast.success(`Data dari ${so.nomor_so} dimuat ke item PO`);
                       }
                     }}
-                    options={salesOrders.map((so) => ({
-                      value: so.id,
-                      label: `${so.nomor_so} - ${so.customer_nama || 'Customer'} (${so.nama_box || so.nama_barang || 'Box'} • ${Number(so.qty_order || so.qty || 0).toLocaleString('id-ID')} pcs)`,
-                    }))}
+                    options={salesOrders.map((so) => {
+                      const firstItem = so.items?.[0] || {};
+                      const itemNama = firstItem.nama_barang || so.nama_box || so.nama_barang || 'Box';
+                      const itemQty = Number(firstItem.qty || so.qty_order || so.qty || 0);
+                      return {
+                        value: so.id,
+                        label: `${so.nomor_so} - ${so.customer_nama || 'Customer'} (${itemNama} • ${itemQty.toLocaleString('id-ID')} pcs)`,
+                      };
+                    })}
                     placeholder="-- Pilih SO --"
                   />
                 </div>
@@ -430,7 +437,6 @@ export default function PurchaseOrdersPage() {
                             prod.hpp_sheet ||
                             prod.hpp_dasar ||
                             prod.harga_modal ||
-                            prod.harga_jual ||
                             0
                         );
                         setFormData((prev) => ({
