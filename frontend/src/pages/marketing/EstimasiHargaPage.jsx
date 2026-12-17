@@ -959,6 +959,18 @@ CV. Maharani Untung Abadi • Packaging & Offset Printing`;
       };
 
       await request.post(API_ENDPOINTS.MARKETING.PRODUCTS, payload);
+      try {
+        localStorage.setItem(
+          `product_sheet_meta_${(saveFormData.nama_barang || '').trim().toLowerCase()}`,
+          JSON.stringify({
+            modalBeliSheet: Number(calculation.modalBeliSheet || 0),
+            P_sheet: calculation.P_sheet || 0,
+            L_sheet: calculation.L_sheet || 0,
+            substansi,
+            fluteType,
+          })
+        );
+      } catch {}
       toast.success('Box berhasil disimpan ke Master Produk!');
       setIsSaveModalOpen(false);
     } catch (err) {

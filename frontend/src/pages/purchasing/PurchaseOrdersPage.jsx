@@ -63,6 +63,7 @@ export default function PurchaseOrdersPage() {
     }
   };
 
+
   const fetchOrders = async () => {
     try {
       setLoading(true);
@@ -82,6 +83,7 @@ export default function PurchaseOrdersPage() {
     }
   };
 
+
   useEffect(() => {
     fetchDropdowns();
   }, []);
@@ -89,6 +91,39 @@ export default function PurchaseOrdersPage() {
   useEffect(() => {
     fetchOrders();
   }, [page, limit, search]);
+
+  const findSheetForBox = (namaBox, explicitSheetId) => {
+    const cleanBox = (namaBox || '').trim().toLowerCase();
+    const matchedProd = products.find((p) => (p.nama_barang || '').trim().toLowerCase() === cleanBox);
+    let calcPSheet = 0;
+    let calcLSheet = 0;
+    if (matchedProd) {
+      const pBox = Number(matchedProd.panjang_mm || 0);
+      const lBox = Number(matchedProd.lebar_mm || 0);
+      const tBox = Number(matchedProd.tinggi_mm || 0);
+      const fl = matchedProd.tipe_flute || 'B/F';
+      let pEx = 43; let lEx = 12;
+      if (fl.includes('C/F') || fl.includes('CF')) { pEx = 47; lEx = 13; }
+      else if (fl.includes('B/C') || fl.includes('BC')) { pEx = 63; lEx = 24; }
+      else if (fl.includes('E/F') || fl.includes('EF')) { pEx = 39; lEx = 9; }
+      if (pBox && lBox) calcPSheet = (pBox + lBox) * 2 + pEx;
+      if (lBox && tBox) calcLSheet = lBox + tBox + lEx;
+    }
+    const matchedSheet = sheets.find(
+      (sh) =>
+        (explicitSheetId && String(sh.id) === String(explicitSheetId)) ||
+        (cleanBox &&
+          (sh.nama_sheet?.toLowerCase().includes(cleanBox) ||
+            cleanBox.includes((sh.nama_sheet || '').toLowerCase()))) ||
+        (calcPSheet > 0 && calcLSheet > 0 && Number(sh.panjang_mm) === calcPSheet && Number(sh.lebar_mm) === calcLSheet)
+    );
+    let estMeta = null;
+    try {
+      const raw = localStorage.getItem(`product_sheet_meta_${cleanBox}`);
+      if (raw) estMeta = JSON.parse(raw);
+    } catch {}
+    return { matchedSheet, matchedProd, estMeta, calcPSheet, calcLSheet };
+  };
 
   const handleOpenCreate = () => {
     setIsEditing(false);
@@ -107,6 +142,7 @@ export default function PurchaseOrdersPage() {
     });
     setIsModalOpen(true);
   };
+
 
   const handleOpenEdit = (po) => {
     setIsEditing(true);
@@ -128,6 +164,7 @@ export default function PurchaseOrdersPage() {
     setIsModalOpen(true);
   };
 
+
   const handleAddItem = () => {
     setFormData({
       ...formData,
@@ -138,6 +175,7 @@ export default function PurchaseOrdersPage() {
     });
   };
 
+
   const handleRemoveItem = (index) => {
     if (formData.items.length <= 1) return;
     setFormData({
@@ -145,6 +183,7 @@ export default function PurchaseOrdersPage() {
       items: formData.items.filter((_, i) => i !== index)
     });
   };
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -171,6 +210,7 @@ export default function PurchaseOrdersPage() {
     }
   };
 
+
   const confirmDelete = async () => {
     try {
       setDeleteLoading(true);
@@ -184,6 +224,7 @@ export default function PurchaseOrdersPage() {
       setDeleteLoading(false);
     }
   };
+
 
   return (
     <div className="space-y-6">
@@ -380,22 +421,31 @@ export default function PurchaseOrdersPage() {
                         const firstItem = so.items?.[0] || {};
                         const qty = Number(firstItem.qty || so.qty_order || so.qty || 1000);
                         const namaBox = firstItem.nama_barang || so.nama_box || so.nama_barang || '';
-                        const matchedSheet = sheets.find(
-                          (sh) =>
-                            (so.sheet_id && String(sh.id) === String(so.sheet_id)) ||
-                            (namaBox && sh.nama_sheet?.toLowerCase().includes(namaBox.toLowerCase()))
+                        const { matchedSheet, estMeta, calcPSheet, calcLSheet } = findSheetForBox(namaBox, so.sheet_id);
+                        const harga = Number(
+                          matchedSheet?.harga_per_lembar ||
+                            estMeta?.modalBeliSheet ||
+                            so.hpp_modal_sheet ||
+                            so.harga_beli_sheet ||
+                            0
                         );
-                        const harga = matchedSheet
-                          ? Number(matchedSheet.harga_per_lembar || 0)
-                          : Number(so.hpp_modal_sheet || so.harga_beli_sheet || 0);
+                        const dimText = matchedSheet
+                          ? `${matchedSheet.panjang_mm}x${matchedSheet.lebar_mm} mm`
+                          : calcPSheet && calcLSheet
+                          ? `${calcPSheet}x${calcLSheet} mm`
+                          : '';
                         const itemName = matchedSheet
                           ? `${matchedSheet.nama_sheet} (${matchedSheet.panjang_mm}x${matchedSheet.lebar_mm} mm)`
-                          : `Sheet ${namaBox}`.trim();
+                          : `Sheet ${namaBox}${dimText ? ` (${dimText})` : ''}`.trim();
                         setFormData((prev) => ({
                           ...prev,
                           items: [{ item_name: itemName, qty, harga_satuan: harga }],
                         }));
-                        toast.success(`Data dari ${so.nomor_so} dimuat ke item PO`);
+                        if (harga === 0) {
+                          toast('Harga supplier 0 karena item ini belum ada harga belinya di Master Bahan Sheet — silakan ketik manual atau pilih dari Master Bahan Sheet.', { icon: 'ℹ️' });
+                        } else {
+                          toast.success(`Data dari ${so.nomor_so} dimuat ke item PO`);
+                        }
                       }
                     }}
                     options={salesOrders.map((so) => {
@@ -422,17 +472,15 @@ export default function PurchaseOrdersPage() {
                     onChange={(val) => {
                       const prod = products.find((p) => String(p.id) === String(val));
                       if (prod) {
-                        const lSheet = prod.lebar_sheet || prod.panjang_sheet ? `${prod.lebar_sheet || ''}x${prod.panjang_sheet || ''} mm` : '';
-                        const itemName = `Karton Sheet ${prod.nama_barang || prod.nama_box || ''} ${lSheet}`.trim();
-                        const matchedSheet = sheets.find(
-                          (sh) =>
-                            (prod.nama_barang && sh.nama_sheet?.toLowerCase().includes(prod.nama_barang.toLowerCase())) ||
-                            (prod.lebar_sheet && prod.panjang_sheet &&
-                              Number(sh.lebar_mm) === Number(prod.lebar_sheet) &&
-                              Number(sh.panjang_mm) === Number(prod.panjang_sheet))
-                        );
+                        const namaBox = prod.nama_barang || prod.nama_box || '';
+                        const { matchedSheet, estMeta, calcPSheet, calcLSheet } = findSheetForBox(namaBox, null);
+                        const pDim = prod.panjang_sheet || calcPSheet || estMeta?.P_sheet || '';
+                        const lDim = prod.lebar_sheet || calcLSheet || estMeta?.L_sheet || '';
+                        const dimText = pDim && lDim ? `(${pDim}x${lDim} mm)` : '';
+                        const itemName = `Karton Sheet ${namaBox} ${dimText}`.trim();
                         const harga = Number(
                           matchedSheet?.harga_per_lembar ||
+                            estMeta?.modalBeliSheet ||
                             prod.harga_beli_sheet ||
                             prod.hpp_sheet ||
                             prod.hpp_dasar ||
@@ -443,7 +491,11 @@ export default function PurchaseOrdersPage() {
                           ...prev,
                           items: [{ item_name: itemName, qty: prev.items[0]?.qty || 1000, harga_satuan: harga }],
                         }));
-                        toast.success(`Katalog "${prod.nama_barang || prod.nama_box}" dimuat ke PO`);
+                        if (harga === 0) {
+                          toast('Harga supplier 0 karena item ini belum ada harga belinya di Master Bahan Sheet — silakan ketik manual.', { icon: 'ℹ️' });
+                        } else {
+                          toast.success(`Katalog "${namaBox}" dimuat ke PO`);
+                        }
                       }
                     }}
                     options={products.map((p) => ({
